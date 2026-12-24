@@ -1,0 +1,255 @@
+/* Comet 设计令牌（对齐《界面交互稿》§2 / 《03-界面实现规格》§3）
+ * 主题三态：data-theme = system | dark | light。
+ * 同时提供旧命名（--bg0/--fg/--fg2/--fg3/--accent/--accent-weak/--border/--border-strong/--ok/--warn/--err/--hover）
+ * 与原型命名（--bg1..--bg4/--line/--line2/--text/--text2/--text3/--acc/--acc-soft/--acc-line/…）。
+ */
+:root {
+  --font-ui: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", "Microsoft YaHei", "Courier New", monospace;
+  --font-log: var(--font-mono);
+  --ui: var(--font-ui);
+  --mono: var(--font-mono);
+
+  --radius: 4px;
+  --radius-lg: 8px;
+  --r-control: 4px;
+  --r-dialog: 8px;
+
+  --fs-ui: 12.5px;
+  --fs-sm: 11px;
+  --fs-log: 12.5px;
+  --lh-log: 20px;
+  --row-h: 20px;
+
+  --h-titlebar: 32px;
+  --h-toolbar: 44px;
+  --h-status: 26px;
+  --h-send: 172px;
+
+  --sp-1: 4px;
+  --sp-2: 6px;
+  --sp-3: 8px;
+  --sp-4: 12px;
+  --sp-5: 16px;
+
+  /* 原生 select / 自定义下拉统一使用的线性箭头（随主题切换描边色） */
+  --sel-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 6.5L8 10l3.5-3.5' fill='none' stroke='%2398a3b1' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ---------- 深色（默认 + system 的深色回退） ---------- */
+:root,
+:root[data-theme="dark"],
+:root[data-theme="system"] {
+  color-scheme: dark;
+  --bg0: #0c0e11;
+  --bg1: #12151a;
+  --bg2: #15181d;
+  --bg3: #1a1e24;
+  --bg4: #20252c;
+  --input: #0f1216;
+  --border: #262b33;
+  --border-strong: #39414c;
+  --line: #262b33;
+  --line2: #39414c;
+
+  --fg: #d4dae2;
+  --fg2: #98a3b1;
+  --fg3: #69727f;
+  --text: #d4dae2;
+  --text2: #98a3b1;
+  --text3: #69727f;
+
+  --accent: #4d9bff;
+  --accent-weak: rgba(77, 155, 255, 0.14);
+  --acc: #4d9bff;
+  --acc-soft: rgba(77, 155, 255, 0.14);
+  --acc-line: rgba(77, 155, 255, 0.45);
+
+  --ok: #43c081;
+  --ok-soft: rgba(67, 192, 129, 0.13);
+  --success: #43c081;
+  --warn: #e0a33e;
+  --warn-soft: rgba(224, 163, 62, 0.12);
+  --warning: #e0a33e;
+  --err: #e35d5d;
+  --err-soft: rgba(227, 93, 93, 0.12);
+  --danger: #e35d5d;
+
+  --rx: #d4dae2;
+  --tx: #7ccfa9;
+  --ts: #5f6874;
+  --evt: #7d8794;
+  --marker: #7b8492;
+  --dir-rx: #8fa8c4;
+  --dir-rx-line: #2c3a49;
+
+  --hover: rgba(255, 255, 255, 0.031);
+  --active: rgba(255, 255, 255, 0.063);
+  --sel: #233a57;
+  --focus: rgba(77, 155, 255, 0.35);
+  --logbg: #0f1216;
+  --termbg: #0b0d10;
+  /* G6 终端 ANSI 16 色（xterm theme 读取这些变量，不在 JS/CSS 中另写色值） */
+  --ansi-black: #1b2028;
+  --ansi-red: #e35d5d;
+  --ansi-green: #43c081;
+  --ansi-yellow: #e0a33e;
+  --ansi-blue: #4d9bff;
+  --ansi-magenta: #c678dd;
+  --ansi-cyan: #56b6c2;
+  --ansi-white: #d4dae2;
+  --ansi-bright-black: #69727f;
+  --ansi-bright-red: #ff7b72;
+  --ansi-bright-green: #6ee7a8;
+  --ansi-bright-yellow: #f2c14e;
+  --ansi-bright-blue: #7ab8ff;
+  --ansi-bright-magenta: #d99bf0;
+  --ansi-bright-cyan: #7fd6e0;
+  --ansi-bright-white: #ffffff;
+
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- 浅色 ---------- */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg0: #e7ebf0;
+  --bg1: #f4f6f9;
+  --bg2: #ffffff;
+  --bg3: #fbfcfd;
+  --bg4: #eef1f5;
+  --input: #ffffff;
+  --border: #d6dce3;
+  --border-strong: #b9c2cd;
+  --line: #d6dce3;
+  --line2: #b9c2cd;
+
+  --fg: #1d2229;
+  --fg2: #55606d;
+  --fg3: #8792a0;
+  --text: #1d2229;
+  --text2: #55606d;
+  --text3: #8792a0;
+
+  --accent: #1f6fdc;
+  --accent-weak: rgba(31, 111, 220, 0.1);
+  --acc: #1f6fdc;
+  --acc-soft: rgba(31, 111, 220, 0.1);
+  --acc-line: rgba(31, 111, 220, 0.45);
+
+  --ok: #128a4e;
+  --ok-soft: rgba(18, 138, 78, 0.1);
+  --success: #128a4e;
+  --warn: #a96a00;
+  --warn-soft: rgba(169, 106, 0, 0.1);
+  --warning: #a96a00;
+  --err: #c0392b;
+  --err-soft: rgba(192, 57, 43, 0.1);
+  --danger: #c0392b;
+
+  --rx: #1d2229;
+  --tx: #0f7a52;
+  --ts: #8a94a2;
+  --evt: #8792a0;
+  --marker: #6f7a88;
+  --dir-rx: #4f6a86;
+  --dir-rx-line: #c3ccd6;
+
+  --hover: rgba(0, 0, 0, 0.024);
+  --active: rgba(0, 0, 0, 0.036);
+  --sel: #cfe0f7;
+  --focus: rgba(31, 111, 220, 0.35);
+  --logbg: #fbfcfd;
+  --termbg: #f7f9fb;
+  --sel-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 6.5L8 10l3.5-3.5' fill='none' stroke='%237c8796' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* G6 终端 ANSI 16 色（浅色） */
+  --ansi-black: #1d2229;
+  --ansi-red: #c0392b;
+  --ansi-green: #128a4e;
+  --ansi-yellow: #a96a00;
+  --ansi-blue: #1f6fdc;
+  --ansi-magenta: #9b4dca;
+  --ansi-cyan: #0e7c86;
+  --ansi-white: #55606d;
+  --ansi-bright-black: #8792a0;
+  --ansi-bright-red: #d64537;
+  --ansi-bright-green: #1aa360;
+  --ansi-bright-yellow: #c07c00;
+  --ansi-bright-blue: #3c8be8;
+  --ansi-bright-magenta: #b166d8;
+  --ansi-bright-cyan: #1a97a3;
+  --ansi-bright-white: #ffffff;
+
+  --shadow-pop: 0 8px 24px rgba(20, 30, 45, 0.18);
+  --shadow: 0 20px 60px rgba(30, 40, 55, 0.28);
+}
+
+/* ---------- 跟随系统：浅色系统覆盖 ---------- */
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    color-scheme: light;
+    --bg0: #e7ebf0;
+    --bg1: #f4f6f9;
+    --bg2: #ffffff;
+    --bg3: #fbfcfd;
+    --bg4: #eef1f5;
+    --input: #ffffff;
+    --border: #d6dce3;
+    --border-strong: #b9c2cd;
+    --line: #d6dce3;
+    --line2: #b9c2cd;
+    --fg: #1d2229;
+    --fg2: #55606d;
+    --fg3: #8792a0;
+    --text: #1d2229;
+    --text2: #55606d;
+    --text3: #8792a0;
+    --accent: #1f6fdc;
+    --accent-weak: rgba(31, 111, 220, 0.1);
+    --acc: #1f6fdc;
+    --acc-soft: rgba(31, 111, 220, 0.1);
+    --acc-line: rgba(31, 111, 220, 0.45);
+    --ok: #128a4e;
+    --ok-soft: rgba(18, 138, 78, 0.1);
+    --success: #128a4e;
+    --warn: #a96a00;
+    --warn-soft: rgba(169, 106, 0, 0.1);
+    --warning: #a96a00;
+    --err: #c0392b;
+    --err-soft: rgba(192, 57, 43, 0.1);
+    --danger: #c0392b;
+    --rx: #1d2229;
+    --tx: #0f7a52;
+    --ts: #8a94a2;
+    --evt: #8792a0;
+    --marker: #6f7a88;
+    --dir-rx: #4f6a86;
+    --dir-rx-line: #c3ccd6;
+    --hover: rgba(0, 0, 0, 0.024);
+    --active: rgba(0, 0, 0, 0.036);
+    --sel: #cfe0f7;
+    --focus: rgba(31, 111, 220, 0.35);
+    --logbg: #fbfcfd;
+    --termbg: #f7f9fb;
+    --sel-caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 6.5L8 10l3.5-3.5' fill='none' stroke='%237c8796' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --ansi-black: #1d2229;
+    --ansi-red: #c0392b;
+    --ansi-green: #128a4e;
+    --ansi-yellow: #a96a00;
+    --ansi-blue: #1f6fdc;
+    --ansi-magenta: #9b4dca;
+    --ansi-cyan: #0e7c86;
+    --ansi-white: #55606d;
+    --ansi-bright-black: #8792a0;
+    --ansi-bright-red: #d64537;
+    --ansi-bright-green: #1aa360;
+    --ansi-bright-yellow: #c07c00;
+    --ansi-bright-blue: #3c8be8;
+    --ansi-bright-magenta: #b166d8;
+    --ansi-bright-cyan: #1a97a3;
+    --ansi-bright-white: #ffffff;
+    --shadow-pop: 0 8px 24px rgba(20, 30, 45, 0.18);
+    --shadow: 0 20px 60px rgba(30, 40, 55, 0.28);
+  }
+}

@@ -1,0 +1,7 @@
+# 备用镜像（阿里云不通时用）
+# 用法：cargo fetch --config .cargo/mirror-rsproxy.toml -v
+[source.crates-io]
+replace-with = "rsproxy"
+
+[source.rsproxy]
+registry = "sparse+https://rsproxy.cn/index/"

@@ -1,0 +1,239 @@
+/* Comet 布局骨架（G3）：
+ * app = 工具栏 44 / 主体弹性（快捷 176 + 分割 5 + 接收 + 分割 5 + 诊断 264）/ 发送区 172（折叠 40）/ 状态栏 26
+ * 主体三栏宽度/折叠/显隐由 main.js layout 根据 config.ui 写入 CSS 变量与 class。
+ */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg0);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button, select, input, textarea { font-family: inherit; }
+button { color: inherit; }
+.hidden { display: none !important; }
+
+.app {
+  --quick-w: 176px;
+  --diag-w: 264px;
+  --send-h: 172px;
+  height: 100vh;
+  display: grid;
+  grid-template-rows: var(--h-titlebar, 32px) var(--h-toolbar, 44px) minmax(0, 1fr) var(--send-h, 172px) var(--h-status, 26px);
+  background: var(--bg0);
+  overflow: hidden;
+  position: relative;
+  transition: grid-template-rows 0.12s ease;
+}
+/* 自绘标题栏：无系统标题栏；左侧拖动区 + 右侧窗口按钮（按钮不触发拖动） */
+.titlebar {
+  height: var(--h-titlebar, 32px);
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  background: var(--bg0);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+  -webkit-user-select: none;
+  position: relative;
+  z-index: 10;
+}
+.titlebar-drag {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 10px;
+  overflow: hidden;
+  cursor: default;
+}
+.titlebar-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: block;
+  border-radius: 4px;
+}
+.titlebar-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--text2);
+}
+.titlebar-actions {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+}
+.titlebar-btn {
+  width: 36px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+.titlebar-btn .icon { width: 13px; height: 13px; stroke-width: 1.45; }
+.titlebar-btn:hover { background: var(--hover); color: var(--text); }
+.titlebar-btn:active { background: var(--active); }
+.titlebar-btn:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
+.titlebar-btn.pin-btn { width: 32px; }
+.titlebar-btn.pin-btn.on { background: var(--acc-soft); color: var(--acc); }
+.titlebar-btn.close:hover { background: #e81123; color: #fff; }
+.titlebar-btn.close:active { background: #c50f1f; color: #fff; }
+/* 拖拽分割条期间禁用网格行高过渡：发送区高度必须逐帧紧贴指针（松手后恢复过渡用于折叠等） */
+body.resizing .app { transition: none !important; }
+body.resizing { user-select: none; -webkit-user-select: none; }
+.app.send-collapsed {
+  grid-template-rows: var(--h-titlebar, 32px) var(--h-toolbar, 44px) minmax(0, 1fr) 40px var(--h-status, 26px);
+}
+.app.send-collapsed #send-main { display: none; }
+.app.send-collapsed #send-splitter { display: none; }
+
+/* 主体：快捷 | 接收 | 诊断 */
+.body {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg2);
+}
+.center {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+}
+.quick, .diag {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg1);
+}
+.quick {
+  width: var(--quick-w, 176px);
+  flex-basis: var(--quick-w, 176px);
+  border-right: 0;
+}
+.diag {
+  width: var(--diag-w, 264px);
+  flex-basis: var(--diag-w, 264px);
+  border-left: 0;
+}
+.app.quick-collapsed .quick,
+.app.quick-collapsed #quick-splitter { display: none; }
+
+/* 垂直分割条（5px 可抓取；悬停/拖拽 1px acc-line） */
+.splitter-v {
+  width: 5px;
+  flex: 0 0 5px;
+  cursor: col-resize;
+  position: relative;
+  z-index: 6;
+  background: transparent;
+  touch-action: none;
+}
+.splitter-v::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  transition: background 0.1s ease;
+}
+.splitter-v:hover::after,
+.splitter-v.dragging::after { background: var(--acc-line); }
+.splitter-v.hidden { display: none; }
+
+/* 发送区高度拖拽条：绝对定位在发送区上沿（不占网格行） */
+.splitter-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--h-status, 26px) + var(--send-h, 172px) - 3px);
+  height: 6px;
+  cursor: row-resize;
+  z-index: 30;
+  background: transparent;
+  touch-action: none;
+}
+.splitter-h::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 1px;
+  background: transparent;
+  transition: background 0.1s ease;
+}
+.splitter-h:hover::after,
+.splitter-h.dragging::after { background: var(--acc-line); }
+
+/* 接收区（center 内部） */
+.receive {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  background: var(--logbg);
+}
+
+/* 发送区容器（内容由 sendpanel.js 渲染） */
+.send {
+  background: var(--bg1);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* 状态栏（内容见 components.css） */
+.statusbar {
+  height: var(--h-status, 26px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+  background: var(--bg1);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  color: var(--fg2);
+  overflow: hidden;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* 小屏适配（JS 会根据宽度加 quick-collapsed；此处保证最小宽度下布局不破） */
+@media (max-width: 1179px) {
+  /* 端口控制菜单为绝对定位下拉，不能被工具栏滚动容器裁切 */
+  .toolbar { overflow: visible; }
+}

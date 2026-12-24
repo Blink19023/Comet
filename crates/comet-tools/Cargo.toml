@@ -1,0 +1,33 @@
+[package]
+name = "comet-tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Comet 内核联调工具：spike / send / recv"
+
+[dependencies]
+comet-core = { path = "../comet-core" }
+serialport = "4.10"
+serde_json = "1"
+sha2 = "0.11"
+
+[[bin]]
+name = "serial_spike"
+path = "src/bin/serial_spike.rs"
+
+[[bin]]
+name = "serial_send"
+path = "src/bin/serial_send.rs"
+
+[[bin]]
+name = "serial_recv"
+path = "src/bin/serial_recv.rs"
+
+[[bin]]
+name = "serial_flood"
+path = "src/bin/serial_flood.rs"
+
+[[bin]]
+name = "timing_probe"
+path = "src/bin/timing_probe.rs"

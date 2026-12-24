@@ -1,0 +1,784 @@
+/* quick.css — 快捷发送面板 + 快捷按钮编辑弹窗 + 弹窗内 TOML 面板（G3，quick 模块专属）。
+ * 颜色/字体/圆角/阴影全部引用 tokens.css（原型命名）；基础类（.btn/.ibtn/.ipt/.seg/.chk/.form-row/.modal 等）由 Lead 提供。
+ * 所有选择器均以 .quick-* / .q* / .qe-* 命名空间限定，不覆盖 Lead 的通用组件。 */
+
+/* ========================================================================== */
+/* 一、快捷发送面板                                                            */
+/* ========================================================================== */
+
+.quick-head {
+  height: 32px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text2);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  user-select: none;
+}
+
+.quick-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-edit-btn {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.quick-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.qtab {
+  height: 22px;
+  max-width: 100%;
+  padding: 0 8px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text2);
+  font-size: 11px;
+  line-height: 20px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+  user-select: none;
+  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+}
+
+.qtab:hover {
+  color: var(--text);
+  border-color: var(--line2);
+}
+
+.qtab.active {
+  background: var(--acc-soft);
+  border-color: var(--acc-line);
+  color: var(--acc);
+}
+
+.qtab.add {
+  flex: none;
+  padding: 0 7px;
+  color: var(--text3);
+}
+
+.qtab.add:hover,
+.qtab.add.open {
+  color: var(--acc);
+  border-color: var(--acc-line);
+  background: var(--acc-soft);
+}
+
+.qtab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+/* 面板内联新建分组（输入框 + 确认 + 取消） */
+.qnew {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg2);
+}
+
+.qnew-input {
+  flex: 1 1 60px;
+  width: auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.qnew-btn {
+  width: 22px;
+  height: 22px;
+}
+
+.qnew-btn .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.qnew-err {
+  flex: 1 0 100%;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--err);
+}
+
+/* 按钮网格 */
+.quick-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+  align-content: start;
+}
+
+.quick-grid::-webkit-scrollbar {
+  width: 8px;
+}
+
+.quick-grid::-webkit-scrollbar-thumb {
+  background: var(--line2);
+  border-radius: 4px;
+}
+
+.quick-grid::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.q-empty {
+  grid-column: 1 / -1;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+  color: var(--text3);
+  font-size: 11.5px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.qbtn {
+  position: relative;
+  min-height: 46px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 6px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  text-align: left;
+  overflow: hidden;
+  transition: background 0.1s ease, border-color 0.1s ease, opacity 0.1s ease;
+}
+
+.qbtn:hover {
+  background: var(--bg4);
+  border-color: var(--acc-line);
+}
+
+.qbtn:active {
+  transform: translateY(0.5px);
+}
+
+.qbtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.qbtn .qname {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 16px;
+}
+
+.qbtn .qtag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 13px;
+  letter-spacing: 0.3px;
+  color: var(--text3);
+}
+
+.qbtn .qtag.hex {
+  color: var(--warn);
+}
+
+/* 串口未打开：按钮置灰但仍可点击（点击 toast quick.notOpen） */
+.quick-grid.is-closed .qbtn {
+  opacity: 0.52;
+}
+
+.quick-grid.is-closed .qbtn:hover {
+  background: var(--bg3);
+  border-color: var(--line);
+}
+
+/* 面板卡片拖拽排序 */
+.qbtn.is-sortable { cursor: grab; }
+.quick-grid.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.quick-grid.is-dragging .qbtn { cursor: grabbing; }
+.quick-grid .qbtn.is-dragging {
+  opacity: 0.35;
+  border-style: dashed;
+  border-color: var(--acc-line);
+  transform: none;
+}
+.quick-grid .qbtn.drop-before {
+  border-color: var(--acc-line);
+  box-shadow: inset 3px 0 0 0 var(--acc);
+}
+.quick-grid .qbtn.drop-after {
+  border-color: var(--acc-line);
+  box-shadow: inset -3px 0 0 0 var(--acc);
+}
+.qbtn.qbtn-drag-ghost {
+  opacity: 0.94;
+  background: var(--bg4);
+  border-color: var(--acc-line);
+  box-shadow: var(--shadow-pop);
+  cursor: grabbing;
+  transform: none;
+}
+
+/* 底栏 */
+.quick-foot {
+  flex: none;
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+  color: var(--text3);
+  font-size: 10.5px;
+  line-height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.quick-hint,
+.quick-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-summary {
+  flex: 0 1 auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+/* ========================================================================== */
+/* 二、快捷按钮编辑弹窗                                                        */
+/* ========================================================================== */
+
+.qe-modal .modal-body {
+  padding: 12px 16px 10px;
+}
+
+.qe {
+  display: flex;
+  gap: 12px;
+  min-height: 336px;
+}
+
+.qe-list {
+  width: 190px;
+  flex: none;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  padding-right: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: 60vh;
+}
+
+.qe-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.qe-list::-webkit-scrollbar-thumb {
+  background: var(--line2);
+  border-radius: 3px;
+}
+
+.qe-list .gtitle {
+  font-size: 10.5px;
+  color: var(--text3);
+  letter-spacing: 0.5px;
+  line-height: 15px;
+  margin: 8px 0 4px;
+  user-select: none;
+}
+
+.qe-list .gtitle:first-child {
+  margin-top: 1px;
+}
+
+.qe-list .qe-gtitle-buttons {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.qe-groups,
+.qe-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* 组 / 按钮列表行 */
+.qe-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 3px 0 7px;
+  border-radius: 3px;
+  font-size: 11.5px;
+  color: var(--text2);
+  cursor: pointer;
+  user-select: none;
+  min-width: 0;
+}
+
+.qe-row:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.qe-row.active {
+  background: var(--acc-soft);
+  color: var(--acc);
+}
+
+.qe-row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--acc-line);
+}
+
+.qe-row .qe-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qe-row .tag {
+  flex: none;
+  margin-left: 2px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 13px;
+  color: var(--text3);
+}
+
+.qe-row .tag.hex {
+  color: var(--warn);
+}
+
+.qe-row-btn {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text3);
+  cursor: pointer;
+  padding: 0;
+  opacity: 0.8;
+  transition: background 0.08s ease, color 0.08s ease, opacity 0.08s ease;
+}
+
+.qe-row:hover .qe-row-btn,
+.qe-row.active .qe-row-btn {
+  opacity: 1;
+}
+
+.qe-row-btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.qe-row-btn.danger:hover {
+  background: var(--err-soft);
+  color: var(--err);
+}
+
+.qe-row-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.qe-row-btn .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* 列表内新建/重命名分组的内联输入 */
+.qe-newgroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid var(--acc-line);
+  border-radius: var(--radius);
+  background: var(--bg2);
+}
+
+.qe-newgroup-input {
+  flex: 1 1 66px;
+  width: auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+}
+
+.qe-mini {
+  width: 22px;
+  height: 22px;
+}
+
+.qe-mini .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.qe-inline-err {
+  flex: 1 0 100%;
+  font-size: 10.5px;
+  line-height: 14px;
+  color: var(--err);
+}
+
+.qe-add {
+  width: 100%;
+  height: 26px;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 0 7px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text2);
+}
+
+.qe-add .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.qe-add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.qe-empty {
+  padding: 8px 6px;
+  color: var(--text3);
+  font-size: 11px;
+  line-height: 17px;
+}
+
+/* 右侧表单 */
+.qe-form {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.qe-form-empty {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--text3);
+  font-size: 11px;
+  line-height: 16px;
+  background: var(--bg2);
+}
+
+.qe-form .form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--line);
+  min-height: 40px;
+}
+
+.qe-form .form-row.qe-row-payload {
+  align-items: flex-start;
+}
+
+.qe-form .form-row.qe-row-shortcut {
+  border-bottom: 0;
+}
+
+.qe-form .form-label {
+  flex: 0 1 142px;
+  min-width: 92px;
+  font-size: 12px;
+  color: var(--text2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 17px;
+}
+
+.qe-form .form-label small {
+  font-size: 10.5px;
+  color: var(--text3);
+  font-weight: 400;
+  line-height: 15px;
+}
+
+.qe-form .form-ctl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.qe-ctl-payload {
+  flex: 1 1 auto !important;
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 8px !important;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.qe-row-payload .form-label {
+  padding-top: 5px;
+}
+
+.qe-ipt {
+  width: 150px;
+  max-width: 100%;
+  height: 28px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.qe-ipt-shortcut {
+  width: 90px;
+}
+
+.qe-textarea {
+  width: 100%;
+  height: 88px;
+  resize: none;
+  background: var(--input);
+  color: var(--text);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+  padding: 7px 9px;
+  outline: none;
+  display: block;
+}
+
+.qe-textarea::placeholder {
+  color: var(--text3);
+}
+
+.qe-textarea:focus {
+  border-color: var(--acc-line);
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.qe-textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.qe-newline-seg {
+  width: 184px;
+}
+
+.qe-newline-seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.qe-form.is-disabled .form-row {
+  opacity: 0.62;
+}
+
+.qe-form.is-disabled .form-row:hover {
+  opacity: 0.62;
+}
+
+.qe-form-err,
+.qe-io-err {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--err) 45%, var(--line));
+  border-radius: var(--radius);
+  background: var(--err-soft);
+  color: var(--err);
+  font-size: 11px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.qe-io-err {
+  margin-top: 8px;
+}
+
+/* 弹窗底栏 */
+.qe-foot {
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.qe-foot .btn {
+  gap: 5px;
+}
+
+.qe-foot .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.qe-icon-btn {
+  padding: 0 7px;
+}
+
+.qe-del-btn {
+  color: var(--text2);
+}
+
+.qe-del-btn:hover:not(:disabled) {
+  color: var(--err) !important;
+  background: var(--err-soft) !important;
+  border-color: transparent !important;
+}
+
+/* ========================================================================== */
+/* 三、弹窗内 TOML 导入/导出面板（#qe-io）                                     */
+/* ========================================================================== */
+
+.qe-io {
+  display: flex;
+  flex-direction: column;
+  min-height: 360px;
+}
+
+.qe-io-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.qe-io-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.2px;
+}
+
+.qe-io-hint {
+  margin: 0 0 8px;
+  color: var(--text3);
+  font-size: 11px;
+  line-height: 17px;
+}
+
+.qe-io-text {
+  flex: 1 1 auto;
+  height: 248px;
+  min-height: 200px;
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+}
+
+.qe-io-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.qe-io-actions .spacer {
+  flex: 1 1 auto;
+}
+
+.qe-modal.io-open .qe-body {
+  padding-bottom: 14px;
+}
+
+.qe-modal.io-open .qe-foot {
+  display: none;
+}
+
+/* 小屏：表单标签变窄，避免控件溢出 */
+@media (max-width: 720px) {
+  .qe-form .form-label {
+    flex-basis: 110px;
+  }
+
+  .qe-ipt {
+    width: 128px;
+  }
+}
+
+/* G7：快捷按钮右键菜单（fixed 浮层，避开面板裁切） */
+.menu.quick-ctx {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  min-width: 136px;
+  padding: 4px;
+}
+
+.menu.quick-ctx button {
+  padding: 6px 10px;
+}

@@ -1,0 +1,885 @@
+/* ================= G3 发送区（sendpanel.js 专用） =================
+ * 归属：send 模块。容器 `.send` 的网格行、折叠/置灰由 Lead 的 layout/components 负责。
+ * 基础类（.btn/.seg/.ibtn/.icon/.kbd/.menu/.modal 等）来自 components.css；
+ * 这里只写发送区内部（#send-panel）与 HEX 预览弹窗（#dlg-hexpreview）的专属样式。
+ * 颜色/字体一律引用 tokens.css 变量（--bg* / --line* / --text* / --acc* / --err / --font-* 等）。
+ */
+
+/* 发送区布局尺寸变量（单一来源）：
+ * - 文本框最小高度 24px，与模式/文件模式切换组、操作按钮同高；按钮行高度 24px；两行间距固定 7px；
+ * - 两行切换条件：主体内容区高度 >= 24 + 24 + 7 = 55px（由 @container send-body 判断，不依赖发送区总高/顶栏高度）；
+ * - 发送区主体上下内边距 6px（--send-body-pad-y），与顶栏 36px 内 24px 控件的上下留白一致；
+ * - 最小高度由实际顶栏/边框/padding + 文本框最小高度自动推导（main.js 只用于拖动下限），不写死总高。 */
+#send-panel {
+  --send-text-min-h: 24px;
+  --send-action-row-h: 24px;
+  --send-row-gap: 7px;
+  --send-body-pad-y: 6px;
+}
+
+/* ---------------- 顶栏 ---------------- */
+#send-panel .send-top {
+  height: 36px;
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  min-width: 0;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+
+#send-panel .send-top .sep,
+#send-panel .send-top .send-sep {
+  width: 1px;
+  height: 14px;
+  flex: none;
+  margin: 0 1px;
+  background: var(--line);
+}
+
+#send-panel .send-top .spacer {
+  flex: 1 1 auto;
+  min-width: 4px;
+}
+
+#send-panel .send-top .field,
+#send-panel .send-top .send-field {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  min-width: 0;
+}
+
+#send-panel .send-top .field > .lbl,
+#send-panel .send-top .send-field > .lbl {
+  font-size: 11.5px;
+  line-height: 18px;
+  color: var(--text3);
+  white-space: nowrap;
+  user-select: none;
+}
+
+#send-panel .send-top .seg {
+  height: 24px;
+  flex: none;
+}
+
+/* 文本/HEX 切换：固定总宽与等宽按钮，避免激活态加粗导致右侧控件横向位移 */
+#send-panel #send-mode-seg {
+  width: 84px;
+}
+#send-panel #send-mode-seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+}
+
+/* 顶栏下拉：自包含样式（不依赖通用 select 规则），24px 高与 seg 对齐 */
+#send-panel .send-select {
+  height: 24px;
+  padding: 0 20px 0 8px;
+  background-color: var(--input);
+  color: var(--text);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  line-height: 22px;
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: var(--sel-caret);
+  background-position: right 5px center;
+  background-size: 11px 11px;
+  background-repeat: no-repeat;
+  transition: border-color 0.1s ease, background-color 0.1s ease, box-shadow 0.1s ease;
+}
+
+#send-panel .send-select:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background-color: var(--bg4);
+}
+
+#send-panel .send-select:focus {
+  border-color: var(--acc-line);
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+#send-panel .send-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#send-panel #newline-select {
+  width: 74px;
+}
+
+#send-panel #checksum-select {
+  width: 74px;
+}
+
+/* 图标按钮（校验参数 / 折叠） */
+#send-panel .send-ibtn {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--text2);
+}
+
+#send-panel .send-ibtn .icon {
+  width: 13px;
+  height: 13px;
+}
+
+#send-panel .send-ibtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#send-panel .send-ibtn:disabled:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text2);
+}
+
+/* 循环间隔 / 次数：G4 占位（disabled + title），整体降透明提示不可用 */
+#send-panel .send-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 6px;
+  flex: none;
+  background: var(--input);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+}
+
+#send-panel .send-mini input {
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 20px;
+  text-align: right;
+}
+
+#send-panel .send-mini span {
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+#send-panel #loop-count {
+  width: 30px;
+  text-align: center;
+}
+
+#send-panel .send-mini.invalid {
+  border-color: var(--err);
+  box-shadow: 0 0 0 2px var(--err-soft);
+}
+
+#send-panel .send-mini input:disabled {
+  color: var(--text2);
+  -webkit-text-fill-color: var(--text2);
+  cursor: not-allowed;
+}
+
+#send-panel .send-btn-loop.is-running {
+  color: var(--err);
+  border-color: color-mix(in srgb, var(--err) 55%, transparent);
+  background: var(--err-soft);
+}
+
+#send-panel .send-btn-loop.is-running:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--err) 20%, transparent);
+  border-color: var(--err);
+}
+
+#send-panel .send-mini.is-disabled {
+  opacity: 0.62;
+}
+
+#send-panel .send-mini.is-disabled input {
+  opacity: 1; /* 由外层 .is-disabled 统一降透明，避免与 components.css 的 input:disabled 叠加 */
+  cursor: not-allowed;
+  color: var(--text2);
+  -webkit-text-fill-color: var(--text2);
+}
+
+/* 顶栏按钮（启动 / 发送文件 / 历史） */
+#send-panel .send-top .btn .icon {
+  width: 13px;
+  height: 13px;
+}
+
+#send-panel .send-btn-loop {
+  flex: none;
+  gap: 5px;
+  padding: 0 9px;
+}
+
+#send-panel .send-btn-loop .icon {
+  width: 11px;
+  height: 11px;
+}
+
+#send-panel .send-top-btn {
+  flex: none;
+  gap: 5px;
+  padding: 0 8px;
+}
+
+#send-panel .send-kbd-hint {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--text3);
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  transition: color 0.1s ease;
+}
+
+#send-panel .send-kbd-hint:hover { color: var(--text2); }
+#send-panel .send-kbd-hint:hover .kbd { color: var(--text); border-color: var(--acc-line); }
+#send-panel .send-kbd-hint:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
+#send-panel .send-kbd-hint:active { transform: translateY(0.5px); }
+
+#send-panel .send-kbd-hint .kbd {
+  font: 10px/14px var(--font-mono);
+  border: 1px solid var(--line2);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 0 3px;
+  color: var(--text2);
+}
+
+#send-panel .send-kbd-hint.is-enter #send-kbd-ctrl,
+#send-panel .send-kbd-hint.is-enter #send-kbd-plus {
+  display: none;
+}
+
+#send-panel .send-top .send-kbd-hint.is-off {
+  visibility: hidden;
+}
+
+/* ---------------- 编辑区 ---------------- */
+/* 主体作为尺寸查询容器：查询内容盒高度（不含顶栏与主体 padding；单行时正好等于文本框高度） */
+#send-panel .send-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: var(--send-body-pad-y) 10px;
+  container-type: size;
+  container-name: send-body;
+}
+
+/* 模式切换（文本 / 文件）：图标分段按钮，复用顶栏「文本 / HEX」同款 .seg 样式；
+ * 组高 24px 与顶栏 .seg 一致，内部按钮与顶栏按钮同高（22px 内容盒），仅固定图标按钮宽度。 */
+#send-panel .send-kind-seg {
+  height: 24px;
+  align-self: flex-end;
+}
+#send-panel .send-kind-seg button {
+  width: 31px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#send-panel .send-kind-seg button .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* 发送区主体网格：单行 [模式组] [文本框] [操作组]；两行 [文本框整行] / [模式组][留空][操作组] */
+#send-panel .send-layout {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "kind editor actions";
+  align-items: end;
+  column-gap: 8px;
+  row-gap: 0;
+}
+#send-panel .send-layout .send-kind-seg { grid-area: kind; align-self: end; }
+#send-panel .send-layout .editor-wrap { grid-area: editor; align-self: stretch; }
+#send-panel .send-layout .send-actions { grid-area: actions; align-self: end; }
+
+#send-panel .editor-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--input);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+#send-panel .editor-wrap:focus-within {
+  border-color: var(--acc-line);
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+#send-panel .editor-wrap.has-error {
+  border-color: var(--err);
+  box-shadow: 0 0 0 2px var(--err-soft);
+}
+
+#send-panel #send-text {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 3px 9px 15px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 19px;
+  white-space: pre-wrap;
+  overflow-y: auto;
+  overflow-x: hidden;
+  tab-size: 2;
+  caret-color: var(--acc);
+  border-radius: var(--radius);
+}
+
+#send-panel #send-text::placeholder {
+  color: var(--text3);
+  opacity: 0.85;
+}
+
+#send-panel #send-text:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+#send-panel #send-text::-webkit-scrollbar {
+  width: 9px;
+}
+
+#send-panel #send-text::-webkit-scrollbar-thumb {
+  background: var(--line2);
+  border-radius: 5px;
+  border: 2px solid var(--input);
+}
+
+#send-panel #send-text::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 错误条：绝对定位在编辑区左下、统计行上方 */
+#send-panel .editor-error {
+  position: absolute;
+  left: 9px;
+  bottom: 16px;
+  max-width: calc(100% - 20px);
+  padding: 1px 6px;
+  font-size: 10.5px;
+  line-height: 16px;
+  color: var(--err);
+  background: var(--err-soft);
+  border: 1px solid color-mix(in srgb, var(--err) 38%, transparent);
+  border-radius: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 2;
+}
+
+#send-panel .editor-error.hidden {
+  display: none !important;
+}
+
+/* 底部统计行：统计与末行提示合并为一项，统一靠右显示 */
+#send-panel .editor-meta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  padding: 0 9px;
+  font-size: 10px;
+  line-height: 15px;
+  color: var(--text3);
+  background: transparent;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  user-select: none;
+}
+
+#send-panel .editor-meta #editor-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 文件不存在 / 文本模式 HEX 格式错误时：右下角标识当前模式/统计的文字标红（不再在编辑框内叠加红色错误条或红框） */
+#send-panel .editor-meta #editor-meta.is-error {
+  color: var(--err);
+  font-weight: 500;
+}
+
+#send-panel .editor-meta #editor-tail {
+  display: none;
+}
+
+/* ---------------- 发送操作区（右下角底行） ----------------
+ * 始终紧凑布局：主体 padding 6px 10px、文本框 12.5/19、统计条 15px；顶栏保持 36px 原始高度，不随布局变化。
+ * 按钮固定尺寸：发送 24px 高 / 92px 宽（适当拉宽），清空与 HEX 预览 24px 高 / 30px 宽；不随高度变化。
+ * 单行：模式组在左、文本框居中、操作区在右，底边对齐；
+ * 两行：文本框独占上侧整行，底行左模式组、右操作区，行间距 --send-row-gap 固定 7px。 */
+#send-panel .send-actions {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  height: var(--send-action-row-h);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 0;
+  min-width: 0;
+}
+
+#send-panel .send-actions .btn {
+  flex: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+#send-panel .send-actions #btn-send {
+  flex: 0 0 auto;
+  height: var(--send-action-row-h);
+  min-height: var(--send-action-row-h);
+  min-width: 92px;
+  padding: 0 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  justify-content: center;
+}
+
+/* 清空 / HEX 预览：图标按钮，位于发送按钮左侧 */
+#send-panel .send-actions .send-icon-btn {
+  flex: 0 0 30px;
+  width: 30px;
+  height: var(--send-action-row-h);
+  min-height: var(--send-action-row-h);
+  padding: 0;
+  color: var(--text2);
+}
+
+#send-panel .send-actions .send-icon-btn .icon {
+  width: 15px;
+  height: 15px;
+}
+
+#send-panel .send-actions .send-icon-btn:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+/* 文件模式「选择文件」按钮：替换 HEX 预览的位置，高 24px（同操作行），自适应宽度 */
+#send-panel .send-actions .send-pick-file {
+  flex: none;
+  height: var(--send-action-row-h);
+  min-height: var(--send-action-row-h);
+  padding: 0 10px;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+#send-panel .send-actions .send-pick-file .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--text2);
+}
+#send-panel .send-actions .send-pick-file:hover:not(:disabled) .icon { color: var(--text); }
+
+/* 两行切换阈值：文本框最小高 24 + 行间距 7 + 按钮行 24 = 55px（纯 CSS 容器查询）。
+ * 不引用发送区总高/顶栏高度；以后修改顶栏、padding 等，内容区高度自然变化，阈值逻辑无需改动。 */
+@container send-body (min-height: 55px) {
+  #send-panel .send-layout {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) var(--send-action-row-h);
+    grid-template-areas:
+      "editor editor editor"
+      "kind . actions";
+    gap: var(--send-row-gap) 8px;
+  }
+  #send-panel .send-layout .editor-wrap { width: 100%; align-self: stretch; }
+  #send-panel .send-layout .send-kind-seg { align-self: center; justify-self: start; }
+  #send-panel .send-layout .send-actions {
+    flex: none;
+    width: auto;
+    height: var(--send-action-row-h);
+    align-self: center;
+    justify-self: end;
+    justify-content: flex-end;
+  }
+}
+/* 两行极矮区间（按钮行 24 + 间距 7 = 31）：编辑区高度 = 内容区 - 31，24–38px 时放宽底部内边距 */
+@container send-body (min-height: 55px) and (max-height: 69px) {
+  #send-panel .send-layout #send-text { padding-bottom: 1px; }
+}
+@container send-body (min-height: 70px) and (max-height: 72px) {
+  #send-panel .send-layout #send-text { padding-bottom: 15px; }
+}
+/* 编辑区仅 24px（单行最矮 / 两行最矮）时：上内边距 3→2px，保证一行 19px 文本 + 底部 1px 正好不溢出 */
+@container send-body (max-height: 24px) {
+  #send-panel .send-layout #send-text { padding-top: 2px; }
+}
+@container send-body (min-height: 55px) and (max-height: 55px) {
+  #send-panel .send-layout #send-text { padding-top: 2px; }
+}
+
+/* ---------------- G4：校验参数弹窗 / 文件发送进度模态 ---------------- */
+#dlg-checksum .send-cs-body,
+#dlg-filesend .send-file-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#dlg-checksum .form-row {
+  gap: 10px;
+}
+
+#dlg-checksum .form-label {
+  width: 120px;
+  flex: none;
+}
+
+#dlg-checksum .form-ctl .ipt {
+  width: 140px;
+  font-family: var(--font-mono);
+}
+
+#dlg-checksum .form-ctl .select {
+  width: 140px;
+}
+
+#dlg-checksum .send-cs-preview {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--input);
+  color: var(--text2);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 18px;
+  word-break: break-all;
+}
+
+#dlg-checksum .send-cs-error,
+#dlg-filesend .send-cs-error {
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--err) 38%, transparent);
+  border-radius: var(--radius);
+  background: var(--err-soft);
+  color: var(--err);
+  font-size: 11px;
+  line-height: 17px;
+}
+
+#dlg-filesend .tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+#dlg-filesend .tbl td {
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 11.5px;
+  color: var(--text2);
+  vertical-align: top;
+}
+
+#dlg-filesend .tbl td:first-child {
+  width: 96px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+#dlg-filesend .tbl td:last-child {
+  color: var(--text);
+  word-break: break-all;
+}
+
+#dlg-filesend .send-file-progress {
+  margin-top: 8px;
+}
+
+#dlg-filesend .prog-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text3);
+  font-variant-numeric: tabular-nums;
+}
+
+#dlg-filesend .prog-meta b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---------------- 历史下拉菜单 ----------------
+ * 位置由 sendpanel.js 以 position:fixed 计算（避免被 172px 的发送区 overflow:hidden 裁剪）。
+ */
+#menu-history {
+  position: fixed;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  overflow: hidden;
+}
+
+#menu-history .send-history-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+#menu-history .send-history-item {
+  display: block;
+  width: 100%;
+  flex: none;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  user-select: none;
+}
+
+#menu-history .send-history-item:hover,
+#menu-history .send-history-item:focus-visible {
+  background: var(--bg3);
+  color: var(--text);
+  outline: none;
+}
+
+#menu-history .send-history-empty {
+  padding: 10px 8px;
+  color: var(--text3);
+  font-size: 11.5px;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#menu-history .send-history-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 4px;
+  padding: 4px 2px 0;
+  border-top: 1px solid var(--line);
+}
+
+#menu-history .send-history-clear {
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text3);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+#menu-history .send-history-clear:hover:not(:disabled) {
+  color: var(--err);
+  background: var(--hover);
+}
+
+#menu-history .send-history-clear:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+#menu-history .send-history-clear:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+#menu-history .send-history-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+#menu-history .send-history-list::-webkit-scrollbar-thumb {
+  background: var(--line2);
+  border-radius: 4px;
+  border: 2px solid var(--bg2);
+}
+
+/* ---------------- HEX 预览弹窗（#dlg-hexpreview） ---------------- */
+#dlg-hexpreview .send-hexpreview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#dlg-hexpreview .send-hexpreview-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--text3);
+}
+
+#dlg-hexpreview .send-hexpreview-pre {
+  margin: 0;
+  min-height: 92px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 9px 10px;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  white-space: pre;
+  tab-size: 2;
+  user-select: text;
+  -webkit-user-select: text;
+  outline: none;
+}
+
+#dlg-hexpreview .send-hexpreview-pre:focus-visible {
+  border-color: var(--acc-line);
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+#dlg-hexpreview .send-hexpreview-pre.is-empty {
+  color: var(--text3);
+  font-family: var(--font-ui);
+}
+
+#dlg-hexpreview .send-hexpreview-pre::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+#dlg-hexpreview .send-hexpreview-pre::-webkit-scrollbar-thumb {
+  background: var(--line2);
+  border-radius: 5px;
+  border: 2px solid var(--input);
+}
+
+#dlg-hexpreview .send-hexpreview-pre::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ---------------- 未打开串口（.app.closed） ----------------
+ * 仅顶栏控件与发送按钮变淡；编辑器、清空、HEX 预览、历史菜单保持可输入/可点击（不加 pointer-events:none）。
+ * 历史菜单容器（.menu-wrap）不整体降透明，只降 #btn-history 按钮。
+ */
+.app.closed #send-panel .send-top .seg,
+.app.closed #send-panel .send-top .send-field,
+.app.closed #send-panel .send-top .send-sep,
+.app.closed #send-panel .send-top .send-btn-loop,
+.app.closed #send-panel .send-top .send-top-btn,
+.app.closed #send-panel .send-top .send-kbd-hint,
+.app.closed #send-panel .send-top .send-ibtn {
+  opacity: 0.5;
+}
+
+.app.closed #send-panel .send-actions #btn-send {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ---------------- 折叠态：仅保留 40px 顶栏 ---------------- */
+.app.send-collapsed #send-panel .send-top {
+  height: 40px;
+  flex-basis: 40px;
+  border-bottom-color: transparent;
+}
+
+.app.send-collapsed #send-panel .send-main {
+  display: none;
+}
+
+/* ---------------- 小屏适配 ---------------- */
+@media (max-width: 980px) {
+  #send-panel .send-top .field > .lbl,
+  #send-panel .send-top .send-field > .lbl {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  #send-panel .send-top-btn span {
+    display: none;
+  }
+}

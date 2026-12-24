@@ -1,0 +1,12 @@
+# Comet workspace Cargo configuration
+#
+# 1) Use a statically linked CRT for Windows release binaries so the portable
+#    executable does not depend on VC++ Redistributable DLLs.
+# 2) Dependencies use the default crates.io registry. For users in networks
+#    where crates.io is slow, pass one of the optional mirror configs
+#    explicitly, e.g.:
+#      cargo build --config .cargo/mirror-aliyun.toml
+#      cargo build --config .cargo/mirror-rsproxy.toml
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

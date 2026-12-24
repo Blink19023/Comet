@@ -1,0 +1,104 @@
+/* G3 设置弹窗 + 端口详情弹窗：模块专属样式。
+ * 基础类（.modal/.modal-head/.modal-body/.modal-foot/.btn/.ibtn/.icon/.chk/.box/.ipt/.select/
+ *   .form-row/.form-label/.form-ctl/.settings/.snav/.pane/.tbl/.note/.invalid/.dot/.hidden 等）
+ * 由 tokens.css / layout.css / components.css 提供；本文件只补充尺寸、只读占位、状态点与路径换行。
+ */
+
+/* ======================= 设置弹窗 ======================= */
+#dlg-settings .pane {
+  padding-right: 10px; /* 给纵向滚动条留白 */
+  max-height: calc(88vh - 100px); /* 默认 1280x800 下发送页 9 行完整可见；矮窗再内部滚动 */
+}
+#dlg-settings .form-row { gap: 12px; }
+#dlg-settings .form-label { flex: 0 1 auto; } /* 标签不挤压右侧控件 */
+#dlg-settings .form-ctl { flex-wrap: nowrap; }
+
+/* 控件宽度（按原型 110–190px；.ipt.num 沿用基础 84px） */
+#dlg-settings .set-sel { flex: none; }
+#dlg-settings .set-w110 { width: 110px; }
+#dlg-settings .set-w120 { width: 120px; }
+#dlg-settings .set-w130 { width: 130px; }
+#dlg-settings .set-w150 { width: 150px; }
+#dlg-settings .set-w170 { width: 170px; }
+#dlg-settings .set-w190 { width: 190px; }
+
+/* 单位 / 只读值 */
+#dlg-settings .set-unit {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text3);
+  white-space: nowrap;
+}
+#dlg-settings .set-mono {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text2);
+  line-height: 17px;
+}
+#dlg-settings .pane[data-pane-content="about"] .form-ctl.set-mono {
+  text-align: right;
+}
+
+/* 配置路径：只读输入（可选中复制）+ 复制按钮 */
+#dlg-settings .set-path-ipt {
+  width: 340px;
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text2);
+  text-overflow: ellipsis;
+  cursor: text;
+}
+#dlg-settings .set-path-ipt:focus {
+  border-color: var(--acc-line);
+  box-shadow: 0 0 0 2px var(--focus);
+}
+#dlg-settings .pane[data-pane-content="about"] .set-about-path {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 64%;
+  text-align: right;
+  word-break: break-all;
+  font-size: 11px;
+}
+#dlg-settings #btn-copy-config:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* 禁用占位（G4/G5/G6/G7 未接入项）：控件本身 disabled；标签的说明小字已由 components 提供 */
+#dlg-settings .chk.disabled { opacity: 0.55; cursor: not-allowed; }
+#dlg-settings .chk.disabled:hover { color: var(--text2); }
+#dlg-settings .chk.disabled .chk-input { cursor: not-allowed; }
+#dlg-settings .form-row.is-pending .form-label > span:first-child { color: var(--text2); }
+
+/* 页签键盘焦点（激活态沿用 components 的 .snav button.active） */
+#dlg-settings .snav button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+/* 校验标红由 components 的 .invalid 统一处理；此处仅保证只读/选择控件同样可见 */
+#dlg-settings .ipt.invalid,
+#dlg-settings .select.invalid {
+  border-color: var(--err);
+  box-shadow: 0 0 0 2px var(--err-soft);
+}
+
+/* ======================= 端口详情弹窗 ======================= */
+#dlg-portinfo .portinfo-tbl td { padding-top: 8px; padding-bottom: 8px; }
+#dlg-portinfo .portinfo-tbl td:first-child {
+  width: 112px;
+  padding-left: 2px;
+}
+#dlg-portinfo .portinfo-tbl td:not(:first-child) { word-break: break-word; }
+#dlg-portinfo .portinfo-tbl td.mono-cell { word-break: break-all; }
+#dlg-portinfo .portinfo-tbl td.na { color: var(--text3); }
+#dlg-portinfo .portinfo-tbl td[title] { cursor: help; }
+#dlg-portinfo .portinfo-note { margin-top: 12px; }
+
+/* 状态：绿色点 = 已打开，灰色点 = 未打开（.dot.ok/.dot.idle 来自 components，这里只去掉外边距） */
+#dlg-portinfo .portinfo-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#dlg-portinfo .portinfo-state .dot { margin: 0; }
+#dlg-portinfo .portinfo-state.open #portinfo-state-text { color: var(--text); }

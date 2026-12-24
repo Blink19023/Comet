@@ -1,0 +1,329 @@
+/* 诊断面板（G3）专有样式：统计 .kv / 循环任务占位 / 最近事件 .err-item / 底部复制按钮。
+ * 作用域：#diag-panel.diag 内部；基础类 .grow/.ibtn/.icon/.link/.hidden/.btn 由全局组件样式提供，本文件不重定义。
+ * 注：全局 .panel-head 若缺失，本文件在 .diag 作用域内提供同原型兜底（见下），不依赖 Lead 是否补该基类。
+ * 颜色/字体全部用 tokens.css 原型变量名（--bg1/--bg2/--bg3/--line/--line2/--text/--text2/--text3/--ok/--warn/--err/--font-mono/--radius）。
+ */
+
+/* 容器 #diag-panel.diag 的宽度/显隐/背景由 Lead layout.css 控制（本文件不重定义根容器，
+ * 只负责其内部：头部按钮、滚动体、统计/循环/事件列表、底部复制按钮）。 */
+
+/* 面板头（原型 32px 高）：仅作用于 .diag 内；与 Lead 若提供的全局 .panel-head 同值，不冲突。 */
+.diag .panel-head {
+  height: 32px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text2);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 头部关闭按钮：原型 22×22，图标 13px（.ibtn/.icon 基础由 Lead 提供） */
+.diag .diag-close {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  flex: none;
+}
+.diag .diag-close .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* 滚动体：三段内容 + 底部复制按钮（按钮 sticky 贴底，事件多/面板矮时也始终可点） */
+.diag-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 8px 0;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line2, var(--line)) transparent;
+}
+.diag-body::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.diag-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.diag-body::-webkit-scrollbar-thumb {
+  background: var(--line2, var(--line));
+  border-radius: 4px;
+  border: 2px solid var(--bg1);
+}
+.diag-body::-webkit-scrollbar-thumb:hover {
+  background: var(--text3);
+}
+
+.diag-sec {
+  flex: none;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+.diag-sec h4 {
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  line-height: 16px;
+  letter-spacing: 0.6px;
+  color: var(--text3);
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* ---- 统计 .kv ---- */
+.kv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  align-items: center;
+  font-size: 11.5px;
+  line-height: 18px;
+}
+.kv .k {
+  min-width: 0;
+  color: var(--text2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.diag .kv .v {
+  max-width: 118px;
+  justify-self: end;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.diag .kv .v.ok {
+  color: var(--ok);
+}
+.diag .kv .v.warn {
+  color: var(--warn);
+}
+.diag .kv .v.err {
+  color: var(--err);
+}
+
+/* ---- 循环任务（G4：真实任务项 + 全部取消 + 精度） ---- */
+.diag-loop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.diag-loop-head h4 {
+  margin: 0;
+}
+
+.diag-cancel-all {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text3);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.diag-cancel-all:hover {
+  color: var(--err);
+}
+
+.diag-loop-cancel {
+  border: 0;
+  background: transparent;
+  padding: 0 2px;
+  cursor: pointer;
+  color: var(--text3);
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.diag-loop-cancel:hover {
+  color: var(--err);
+}
+.loop-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  margin-bottom: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 4px);
+  background: var(--bg3);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.loop-item .lname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  color: var(--text2);
+}
+.loop-item .badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: auto;
+  padding: 0 3px;
+  border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent);
+  border-radius: 2px;
+  color: var(--ok);
+  font-size: 9.5px;
+  line-height: 15px;
+}
+.loop-item .link {
+  flex: none;
+  font-size: 11px;
+}
+
+/* 空态（循环任务 / 最近事件） */
+.diag-empty {
+  padding: 8px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius, 4px);
+  background: var(--bg3);
+  color: var(--text3);
+  font-size: 11px;
+  line-height: 1.55;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.diag-events-empty {
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  line-height: 1.6;
+}
+
+.diag-meta {
+  margin-top: 4px;
+  color: var(--text3);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+/* ---- 最近事件 .err-item（可点击整行复制文案） ---- */
+.diag-events {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.err-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--line);
+  border-radius: 2px;
+  color: var(--text2);
+  font-size: 11px;
+  line-height: 1.55;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.err-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.err-item.err,
+.err-item.err:hover {
+  color: var(--err);
+}
+.err-item.warn,
+.err-item.warn:hover {
+  color: var(--warn);
+}
+.err-item:active {
+  background: var(--bg3);
+}
+.err-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus, var(--acc-soft));
+}
+.err-item .time {
+  flex: none;
+  color: var(--text3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.err-item .etext {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.err-item.err .etext {
+  color: var(--err);
+}
+.err-item.warn .etext {
+  color: var(--warn);
+}
+
+/* ---- 底部复制诊断信息 ---- */
+.diag-foot {
+  flex: none;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: auto;
+  padding: 6px 0 8px;
+  background: var(--bg1);
+  border-top: 1px solid var(--line);
+}
+.diag .diag-copy-btn {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text2);
+  background: var(--bg3);
+  border: 1px solid var(--line);
+}
+.diag .diag-copy-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg2);
+  border-color: var(--line2, var(--line));
+}
+.diag .diag-copy-btn:active:not(:disabled) {
+  background: var(--bg3);
+}
+.diag .diag-copy-btn .icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .err-item {
+    transition: none;
+  }
+}

@@ -1,0 +1,21 @@
+# ---- Rust ----
+/target/
+**/target/
+*.rs.bk
+
+# ---- Tauri ----
+/crates/comet-app/gen/
+
+# ---- 本地配置/临时文件 ----
+/config.toml
+*.bak
+*.orig
+*.rej
+*.log
+node_modules/
+
+# ---- 操作系统 / 编辑器 ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

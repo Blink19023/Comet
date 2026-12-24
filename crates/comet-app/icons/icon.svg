@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 8 496 496" width="496" height="496">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#1b2c4d"/>
+<stop offset="0.55" stop-color="#101b30"/>
+<stop offset="1" stop-color="#080d17"/>
+</linearGradient>
+<radialGradient id="halo" cx="0.34" cy="0.3" r="0.72">
+<stop offset="0" stop-color="#3f8cff" stop-opacity="0.36"/>
+<stop offset="0.58" stop-color="#2a62d8" stop-opacity="0.10"/>
+<stop offset="1" stop-color="#2a62d8" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="cGrad" x1="118" y1="120" x2="384" y2="400" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset="0.42" stop-color="#a9e2ff"/>
+<stop offset="0.76" stop-color="#57abff"/>
+<stop offset="1" stop-color="#2f7cf0"/>
+</linearGradient>
+<radialGradient id="dotGlow" cx="0.5" cy="0.5" r="0.5">
+<stop offset="0" stop-color="#8fd4ff" stop-opacity="0.65"/>
+<stop offset="0.45" stop-color="#4d9bff" stop-opacity="0.26"/>
+<stop offset="1" stop-color="#4d9bff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg)"/>
+<rect x="8" y="8" width="496" height="496" rx="112" fill="url(#halo)"/>
+<rect x="13" y="13" width="486" height="486" rx="107" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="5"/>
+<!-- soft backlight behind the C -->
+<path d="M 352.6 343 A 130 130 0 1 1 352.6 169" fill="none" stroke="#4d9bff" stroke-opacity="0.20" stroke-width="104" stroke-linecap="round"/>
+<!-- letter C -->
+<path d="M 352.6 343 A 130 130 0 1 1 352.6 169" fill="none" stroke="url(#cGrad)" stroke-width="72" stroke-linecap="round"/>
+<!-- comet accent in the C opening -->
+<circle cx="421" cy="256" r="44" fill="url(#dotGlow)"/>
+<circle cx="421" cy="256" r="15" fill="#eaf6ff"/>
+</svg>

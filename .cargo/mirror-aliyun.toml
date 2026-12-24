@@ -1,0 +1,7 @@
+# 一次性镜像覆盖（仅本次 `cargo --config` 使用，不修改全局配置）
+# 用法：cargo fetch --config .cargo/mirror-aliyun.toml -v
+[source.crates-io]
+replace-with = "aliyun"
+
+[source.aliyun]
+registry = "sparse+https://mirrors.aliyun.com/crates.io-index/"
