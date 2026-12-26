@@ -72,6 +72,7 @@
     chooseSavePath: (kind, defaultName) => call('choose_save_path', { kind, default_name: defaultName || '' }),
     saveBuffer: (p) => call('save_buffer', p),
     debugLog: (line) => call('debug_log', { line }),
+    readClipboardText: () => call('read_clipboard_text'),
     devFlags: () => call('dev_flags'),
     getWindowState: () => call('get_window_state'),
     applyWindowState: (p) => call('apply_window_state', p),

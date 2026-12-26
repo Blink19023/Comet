@@ -31,6 +31,12 @@ pub fn default_config() -> ApiResult<AppConfig> {
     Ok(AppConfig::default())
 }
 
+/// 终端右键“粘贴”读取文本剪贴板（Windows CF_UNICODETEXT）。
+#[tauri::command]
+pub fn read_clipboard_text() -> ApiResult<Option<String>> {
+    Ok(comet_core::platform::clipboard::read_text())
+}
+
 #[derive(Deserialize, Debug)]
 pub struct SetConfigParams {
     pub config: AppConfig,

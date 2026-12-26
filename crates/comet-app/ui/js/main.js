@@ -1550,6 +1550,32 @@
     store.addEvent(t('rx.clearDone'), 'clear');
   }
 
+  function logSelectionText() {
+    if (typeof window === 'undefined' || typeof window.getSelection !== 'function') return '';
+    let sel = null;
+    try { sel = window.getSelection(); } catch (_) { return ''; }
+    if (!sel || !sel.rangeCount || sel.isCollapsed) return '';
+    const range = sel.getRangeAt(0);
+    if (!range) return '';
+    const node = range.commonAncestorContainer;
+    const elNode = node && node.nodeType === 1 ? node : (node && node.parentElement);
+    if (!elNode || !el.logScroll || !el.logScroll.contains(elNode)) return '';
+    return String(sel.toString() || '');
+  }
+
+  async function copyLogSelection(text) {
+    const s = String(text == null ? '' : text);
+    if (!s) return false;
+    const ok = await C.ui.copyText(s);
+    if (ok) {
+      C.ui.toast(t('rx.copiedSelection', { chars: s.length }), 'ok');
+      store.addEvent(t('common.copy'), 'copy');
+    } else {
+      C.ui.toast(t('rx.copyFailed'), 'err');
+    }
+    return ok;
+  }
+
   // ---- 菜单 ------------------------------------------------------------------
 
   function closeMenus(except) {
@@ -1943,6 +1969,7 @@
     }
     if (el.viewport) el.viewport.classList.toggle('term-active', isTerm);
     if (el.app) el.app.classList.toggle('term-active', isTerm);
+    if (C.ui && typeof C.ui.closeContextMenu === 'function') C.ui.closeContextMenu();
     closeMenus();
     renderReceiveToolbar();
     if (C.terminal && typeof C.terminal.setActive === 'function') C.terminal.setActive(isTerm);
@@ -2033,6 +2060,26 @@
       }
       clearReceive();
     });
+    if (el.logScroll) {
+      el.logScroll.addEventListener('contextmenu', (e) => {
+        if (!el.logScroll.contains(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const selected = logSelectionText();
+        const info = lv && typeof lv.getBufferInfo === 'function' ? lv.getBufferInfo() : { rows: 0 };
+        C.ui.openContextMenu({
+          id: 'menu-log-ctx',
+          ariaLabel: t('rx.logActions'),
+          x: e.clientX,
+          y: e.clientY,
+          items: [
+            { labelKey: 'common.copy', disabled: !selected, action: function () { return copyLogSelection(selected); } },
+            { labelKey: 'rx.copyAll', disabled: !(info.rows > 0), action: function () { return copyView('all'); } },
+            { labelKey: 'common.clear', disabled: !(info.rows > 0), action: function () { clearReceive(); } },
+          ],
+        });
+      });
+    }
   }
 
   // ---- 键盘快捷键 ------------------------------------------------------------

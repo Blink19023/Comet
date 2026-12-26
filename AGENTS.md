@@ -215,7 +215,7 @@ Event Pump ── tx://echo / port://state / stats://tick / error://event / loop
 
 ## 8. 验证清单（提交前）
 
-- [ ] 前端 `node tests/frontend/run.mjs` 通过（当前基线 375 项，新增测试后数量可增加）。
+- [ ] 前端 `node tests/frontend/run.mjs` 通过（当前基线 380 项，新增测试后数量可增加）。
 - [ ] Rust `cargo test --workspace` / `cargo check --all-targets` 通过（当前 app 15 / core 17 左右）。
 - [ ] 修改 UI 后重新构建 debug/release（`cargo build -p comet-app [--release]`）。
 - [ ] 新增/修改文案已同步 zh/en。

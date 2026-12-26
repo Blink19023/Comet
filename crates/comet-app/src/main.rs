@@ -24,6 +24,7 @@ fn main() {
             commands::get_config,
             commands::default_config,
             commands::set_config,
+            commands::read_clipboard_text,
             commands::list_ports,
             commands::open_port,
             commands::close_port,

@@ -433,6 +433,15 @@ input.invalid, select.invalid {
 }
 .menu .menu-sep { height: 1px; background: var(--line); margin: 4px 2px; }
 .menu .menu-empty { padding: 8px 10px; color: var(--text3); font-size: 11px; }
+.menu.ctx-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+  min-width: 136px;
+  padding: 4px;
+}
+.menu.ctx-menu button { padding: 6px 10px; }
 
 /* 通用下拉菜单（波特率组合框 + 所有原生 select 的自定义弹出层） */
 .menu.baud-menu,

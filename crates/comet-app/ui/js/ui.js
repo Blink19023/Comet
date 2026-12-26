@@ -281,6 +281,151 @@
     }
   }
 
+  async function readClipboardText() {
+    try {
+      const ipc = C.ipc;
+      if (ipc && typeof ipc.readClipboardText === 'function') {
+        const text = await ipc.readClipboardText();
+        if (typeof text === 'string') return text;
+        if (text === null) return null;
+      }
+    } catch (_) { /* fallback to navigator clipboard */ }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+        const text = await navigator.clipboard.readText();
+        if (typeof text === 'string') return text;
+      }
+    } catch (_) { /* unavailable */ }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- 通用右键菜单
+  let ctxMenuEl = null;
+
+  function ctxLabel(key) {
+    const i = i18n();
+    return i && typeof i.t === 'function' ? i.t(key) : String(key || '');
+  }
+
+  function closeContextMenu() {
+    if (!ctxMenuEl) return;
+    const old = ctxMenuEl;
+    ctxMenuEl = null;
+    document.removeEventListener('mousedown', onCtxDocDown, true);
+    document.removeEventListener('keydown', onCtxDocKey, true);
+    window.removeEventListener('blur', onCtxWindowClose);
+    window.removeEventListener('resize', onCtxWindowClose);
+    try { old.remove(); } catch (_) { /* ignore */ }
+  }
+
+  function onCtxWindowClose() { closeContextMenu(); }
+
+  function onCtxDocDown(e) {
+    if (!ctxMenuEl) return;
+    if (e.target && ctxMenuEl.contains(e.target)) return;
+    closeContextMenu();
+  }
+
+  function onCtxDocKey(e) {
+    if (!ctxMenuEl) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeContextMenu();
+      return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
+    const items = Array.from(ctxMenuEl.querySelectorAll('button[role="menuitem"]:not(:disabled)'));
+    if (!items.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const idx = items.indexOf(document.activeElement);
+    let next = idx;
+    if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = items.length - 1;
+    else if (e.key === 'ArrowDown') next = idx < 0 ? 0 : (idx + 1) % items.length;
+    else next = idx < 0 ? items.length - 1 : (idx - 1 + items.length) % items.length;
+    try { items[next].focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+  }
+
+  /**
+   * 通用右键菜单。items: [{ labelKey, action, disabled?, checked?, separator? }]
+   * 仅用于自定义上下文菜单；输入框/textarea 仍保留原生编辑菜单。
+   */
+  function openContextMenu(opts) {
+    const o = opts || {};
+    const list = Array.isArray(o.items) ? o.items : [];
+    if (!list.length) return null;
+    closeContextMenu();
+    try { document.dispatchEvent(new CustomEvent('comet:ctx-open')); } catch (_) { /* ignore */ }
+    const menu = document.createElement('div');
+    menu.className = 'menu ctx-menu';
+    if (o.id) menu.id = o.id;
+    menu.setAttribute('role', 'menu');
+    if (o.ariaLabel) menu.setAttribute('aria-label', o.ariaLabel);
+    let firstEnabled = null;
+    list.forEach(function (item, idx) {
+      if (!item || item.separator) {
+        const sep = document.createElement('div');
+        sep.className = 'menu-sep';
+        menu.appendChild(sep);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = (o.id || 'menu-ctx') + '-' + idx;
+      btn.setAttribute('role', 'menuitem');
+      btn.dataset.ctxIndex = String(idx);
+      btn.textContent = item.labelKey ? ctxLabel(item.labelKey) : String(item.label || '');
+      if (item.disabled) btn.disabled = true;
+      if (item.checked) {
+        btn.classList.add('active');
+        btn.setAttribute('aria-checked', 'true');
+      } else if (item.checked === false) {
+        btn.setAttribute('aria-checked', 'false');
+      }
+      btn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (btn.disabled) return;
+        const fn = item.action;
+        closeContextMenu();
+        if (typeof fn !== 'function') return;
+        try {
+          const ret = fn();
+          if (ret && typeof ret.catch === 'function') ret.catch(function (err) { reportError(err); });
+        } catch (err) {
+          reportError(err);
+        }
+      });
+      menu.appendChild(btn);
+      if (!btn.disabled && !firstEnabled) firstEnabled = btn;
+    });
+    menu.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+    document.body.appendChild(menu);
+    ctxMenuEl = menu;
+    const rect = menu.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    const left = Math.max(4, Math.min(Number(o.x) || 0, vw - rect.width - 4));
+    const top = Math.max(4, Math.min(Number(o.y) || 0, vh - rect.height - 4));
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    document.addEventListener('mousedown', onCtxDocDown, true);
+    document.addEventListener('keydown', onCtxDocKey, true);
+    window.addEventListener('blur', onCtxWindowClose);
+    window.addEventListener('resize', onCtxWindowClose);
+    if (firstEnabled) {
+      try { firstEnabled.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
+    }
+    try {
+      if (C.dev && typeof C.dev.rects === 'function') {
+        setTimeout(function () { try { C.dev.rects('ctx'); } catch (_) { /* ignore */ } }, 60);
+      }
+    } catch (_) { /* ignore */ }
+    return menu;
+  }
+
   function escapeHtml(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
@@ -333,6 +478,7 @@
 
   // ---------------------------------------------------------------- 全局事件委托
   function installGlobalEvents() {
+    document.addEventListener('comet:ctx-open', closeContextMenu);
     const layer = layerEl();
     if (layer) {
       layer.addEventListener('mousedown', (e) => {
@@ -437,6 +583,9 @@
     modalOpen,
     confirm,
     copyText,
+    readClipboardText,
+    openContextMenu,
+    closeContextMenu,
     escapeHtml,
     fmtDateTime,
     reset: function () { activeModal = null; confirmOpen = false; confirmResolve = null; lastError = null; },

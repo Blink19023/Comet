@@ -470,11 +470,16 @@
       pEls.grid.addEventListener('contextmenu', function (e) {
         if (isQuickDragging() && dragState.active) return;
         const btn = e.target && e.target.closest ? e.target.closest('.qbtn') : null;
-        if (!btn || !pEls.grid.contains(btn)) return;
+        if (btn && pEls.grid.contains(btn)) {
+          e.preventDefault();
+          const gi = parseInt(btn.dataset.groupIndex, 10);
+          const bi = parseInt(btn.dataset.btnIndex, 10);
+          if (isFinite(gi) && isFinite(bi)) openCtxMenu(gi, bi, e.clientX, e.clientY);
+          return;
+        }
+        if (!pEls.grid.contains(e.target)) return;
         e.preventDefault();
-        const gi = parseInt(btn.dataset.groupIndex, 10);
-        const bi = parseInt(btn.dataset.btnIndex, 10);
-        if (isFinite(gi) && isFinite(bi)) openCtxMenu(gi, bi, e.clientX, e.clientY);
+        openGridCtxMenu(panelCurGroup, e.clientX, e.clientY);
       });
       pEls.grid.addEventListener('keydown', function (e) {
         if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
@@ -500,6 +505,24 @@
       closePanelNewGroup();
       panelCurGroup = idx;
       renderPanel();
+    });
+    pEls.tabs.addEventListener('contextmenu', function (e) {
+      const tab = e.target && e.target.closest ? e.target.closest('.qtab') : null;
+      if (!tab || tab.classList.contains('add') || !pEls.tabs.contains(tab)) return;
+      const idx = parseInt(tab.dataset.groupIndex, 10);
+      if (!isFinite(idx)) return;
+      e.preventDefault();
+      openGroupCtxMenu(idx, e.clientX, e.clientY);
+    });
+    pEls.tabs.addEventListener('keydown', function (e) {
+      if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+      const tab = e.target && e.target.closest ? e.target.closest('.qtab') : null;
+      if (!tab || tab.classList.contains('add') || !pEls.tabs.contains(tab)) return;
+      const idx = parseInt(tab.dataset.groupIndex, 10);
+      if (!isFinite(idx)) return;
+      e.preventDefault();
+      const r = tab.getBoundingClientRect();
+      openGroupCtxMenu(idx, r.left + 12, r.bottom + 2);
     });
 
     pEls.grid.addEventListener('click', function (e) {
@@ -787,24 +810,98 @@
     if (add) add.classList.add('open');
   }
 
+  const CTX_BUTTON_HTML = [
+    '<button type="button" id="qctx-send" role="menuitem" data-qctx="send" data-i18n="quick.sendNow"></button>',
+    '<button type="button" id="qctx-edit" role="menuitem" data-qctx="edit" data-i18n="quick.edit"></button>',
+    '<button type="button" id="qctx-delete" role="menuitem" data-qctx="delete" data-i18n="quick.delete"></button>',
+    '<div class="menu-sep"></div>',
+    '<button type="button" id="qctx-up" role="menuitem" data-qctx="up" data-i18n="quick.moveUp"></button>',
+    '<button type="button" id="qctx-down" role="menuitem" data-qctx="down" data-i18n="quick.moveDown"></button>',
+    '<div class="menu-sep"></div>',
+    '<button type="button" id="qctx-copy-payload" role="menuitem" data-qctx="copyPayload" data-i18n="quick.copyPayload"></button>',
+    '<button type="button" id="qctx-copy-toml" role="menuitem" data-qctx="copyToml" data-i18n="quick.copyButtonToml"></button>',
+  ].join('');
+
+  const CTX_GROUP_HTML = [
+    '<button type="button" id="qctx-rename-group" role="menuitem" data-qctx="renameGroup" data-i18n="quick.renameGroup"></button>',
+    '<button type="button" id="qctx-delete-group" role="menuitem" data-qctx="deleteGroup" data-i18n="quick.delete"></button>',
+    '<div class="menu-sep"></div>',
+    '<button type="button" id="qctx-new-group" role="menuitem" data-qctx="newGroup" data-i18n="quick.newGroup"></button>',
+    '<div class="menu-sep"></div>',
+    '<button type="button" id="qctx-up-group" role="menuitem" data-qctx="upGroup" data-i18n="quick.moveGroupUp"></button>',
+    '<button type="button" id="qctx-down-group" role="menuitem" data-qctx="downGroup" data-i18n="quick.moveGroupDown"></button>',
+  ].join('');
+
+  const CTX_GRID_HTML = [
+    '<button type="button" id="qctx-new-button" role="menuitem" data-qctx="newButton" data-i18n="quick.buttonNew"></button>',
+    '<button type="button" id="qctx-new-group-grid" role="menuitem" data-qctx="newGroup" data-i18n="quick.newGroup"></button>',
+    '<div class="menu-sep"></div>',
+    '<button type="button" id="qctx-open-editor" role="menuitem" data-qctx="openEditor" data-i18n="quick.openEditor"></button>',
+    '<button type="button" id="qctx-import-toml" role="menuitem" data-qctx="importToml" data-i18n="quick.importTitle"></button>',
+  ].join('');
+
   function openCtxMenu(gi, bi, x, y) {
-    if (!ctxMenu) buildCtxMenu();
-    if (!ctxMenu) return;
     const cfg = currentConfig();
-    const g = groupsOf(cfg)[gi];
+    const groups = groupsOf(cfg);
+    const g = groups[gi];
     const b = g && Array.isArray(g.buttons) ? g.buttons[bi] : null;
     if (!b) return;
+    showCtxMenu('button', { gi: gi, bi: bi }, x, y, 'quick.buttonActions', function (setDis) {
+      setDis('send', !isOpen());
+      setDis('edit', false);
+      setDis('delete', false);
+      setDis('up', bi <= 0);
+      setDis('down', bi >= g.buttons.length - 1);
+      const payload = b.payload == null ? '' : String(b.payload);
+      setDis('copyPayload', payload.length === 0);
+      setDis('copyToml', false);
+    });
+  }
+
+  function openGroupCtxMenu(gi, x, y) {
+    const cfg = currentConfig();
+    const groups = groupsOf(cfg);
+    const g = groups[gi];
+    if (!g) return;
+    showCtxMenu('group', { gi: gi }, x, y, 'quick.groupActions', function (setDis) {
+      setDis('renameGroup', false);
+      setDis('deleteGroup', groups.length <= 1);
+      setDis('newGroup', false);
+      setDis('upGroup', gi <= 0);
+      setDis('downGroup', gi >= groups.length - 1);
+    });
+  }
+
+  function openGridCtxMenu(gi, x, y) {
+    const cfg = currentConfig();
+    const groups = groupsOf(cfg);
+    const hasGroup = !!(groups[gi]);
+    showCtxMenu('grid', { gi: gi }, x, y, 'quick.panelActions', function (setDis) {
+      setDis('newButton', !hasGroup);
+      setDis('newGroup', false);
+      setDis('openEditor', false);
+      setDis('importToml', false);
+    });
+  }
+
+  function showCtxMenu(kind, data, x, y, ariaKey, configure) {
+    if (!ctxMenu) buildCtxMenu();
+    if (!ctxMenu) return;
     closeCtxMenu();
-    ctxOpenFor = { gi: gi, bi: bi };
+    if (typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      try { document.dispatchEvent(new CustomEvent('comet:ctx-open')); } catch (_) { /* ignore */ }
+    }
+    const html = kind === 'group' ? CTX_GROUP_HTML : (kind === 'grid' ? CTX_GRID_HTML : CTX_BUTTON_HTML);
+    ctxMenu.innerHTML = html;
+    ctxMenu.setAttribute('aria-label', t(ariaKey));
+    i18nApply(ctxMenu);
+    ctxOpenFor = Object.assign({ kind: kind }, data || {});
     ctxReturnFocus = document.activeElement;
     const setDis = function (act, dis) {
       const it = ctxMenu.querySelector('button[data-qctx="' + act + '"]');
       if (it) it.disabled = !!dis;
     };
-    setDis('edit', false);
-    setDis('delete', false);
-    setDis('up', bi <= 0);
-    setDis('down', bi >= g.buttons.length - 1);
+    if (typeof configure === 'function') configure(setDis);
     ctxMenu.classList.remove('hidden');
     const rect = ctxMenu.getBoundingClientRect();
     const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
@@ -817,7 +914,7 @@
     if (first) {
       try { first.focus({ preventScroll: true }); } catch (_) { /* ignore */ }
     }
-    dlog('QUICK ctx open gi=' + gi + ' bi=' + bi);
+    dlog('QUICK ctx open kind=' + kind + ' ' + JSON.stringify(data || {}));
     const dev = comet().dev;
     if (dev && typeof dev.rects === 'function') {
       setTimeout(function () { try { dev.rects('ui'); } catch (_) { /* ignore */ } }, 60);
@@ -843,16 +940,42 @@
     const act = item.dataset.qctx;
     closeCtxMenu(false);
     if (!tgt || !act) return;
-    dlog('QUICK ctx action=' + act + ' gi=' + tgt.gi + ' bi=' + tgt.bi);
-    if (act === 'edit') {
-      closePanelNewGroup();
-      panelCurGroup = tgt.gi;
-      renderPanel();
-      openEditor({ gi: tgt.gi, bi: tgt.bi });
-    } else if (act === 'delete') {
-      Promise.resolve(deleteQuickButtonAt(tgt.gi, tgt.bi)).catch(function (err) { reportError(err); });
-    } else if (act === 'up' || act === 'down') {
-      moveQuickButtonAt(tgt.gi, tgt.bi, act === 'up' ? -1 : 1);
+    dlog('QUICK ctx action=' + act + ' kind=' + (tgt.kind || 'button') + ' gi=' + tgt.gi + ' bi=' + tgt.bi);
+    const kind = tgt.kind || 'button';
+    if (kind === 'button') {
+      if (act === 'send') {
+        const cfg = currentConfig();
+        const g = groupsOf(cfg)[tgt.gi];
+        const b = g && Array.isArray(g.buttons) ? g.buttons[tgt.bi] : null;
+        if (b) Promise.resolve(sendQuickButton(b, cfg)).catch(function (err) { reportError(err, t('send.failed')); });
+      } else if (act === 'edit') {
+        closePanelNewGroup();
+        panelCurGroup = tgt.gi;
+        renderPanel();
+        openEditor({ gi: tgt.gi, bi: tgt.bi });
+      } else if (act === 'delete') {
+        Promise.resolve(deleteQuickButtonAt(tgt.gi, tgt.bi)).catch(function (err) { reportError(err); });
+      } else if (act === 'up' || act === 'down') {
+        moveQuickButtonAt(tgt.gi, tgt.bi, act === 'up' ? -1 : 1);
+      } else if (act === 'copyPayload') {
+        Promise.resolve(copyQuickPayload(tgt.gi, tgt.bi)).catch(function (err) { reportError(err); });
+      } else if (act === 'copyToml') {
+        Promise.resolve(copyQuickButtonToml(tgt.gi, tgt.bi)).catch(function (err) { reportError(err); });
+      }
+      return;
+    }
+    if (kind === 'group') {
+      if (act === 'renameGroup') renameQuickGroupFromPanel(tgt.gi);
+      else if (act === 'deleteGroup') Promise.resolve(deleteQuickGroupAt(tgt.gi)).catch(function (err) { reportError(err); });
+      else if (act === 'newGroup') openPanelNewGroup();
+      else if (act === 'upGroup' || act === 'downGroup') moveQuickGroupAt(tgt.gi, act === 'upGroup' ? -1 : 1);
+      return;
+    }
+    if (kind === 'grid') {
+      if (act === 'newButton') newQuickButtonFromPanel(tgt.gi);
+      else if (act === 'newGroup') openPanelNewGroup();
+      else if (act === 'openEditor') openEditor(null);
+      else if (act === 'importToml') openImportTomlFromPanel();
     }
   }
 
@@ -882,17 +1005,10 @@
     ctxMenu.className = 'menu quick-ctx hidden';
     ctxMenu.setAttribute('role', 'menu');
     ctxMenu.setAttribute('aria-label', t('quick.buttonActions'));
-    ctxMenu.innerHTML = [
-      '<button type="button" id="qctx-edit" role="menuitem" data-qctx="edit" data-i18n="quick.edit"></button>',
-      '<button type="button" id="qctx-delete" role="menuitem" data-qctx="delete" data-i18n="quick.delete"></button>',
-      '<div class="menu-sep"></div>',
-      '<button type="button" id="qctx-up" role="menuitem" data-qctx="up" data-i18n="quick.moveUp"></button>',
-      '<button type="button" id="qctx-down" role="menuitem" data-qctx="down" data-i18n="quick.moveDown"></button>',
-    ].join('');
     document.body.appendChild(ctxMenu);
-    i18nApply(ctxMenu);
     ctxMenu.addEventListener('click', onCtxClick);
     ctxMenu.addEventListener('keydown', onCtxKeyDown);
+    document.addEventListener('comet:ctx-open', function () { closeCtxMenu(false); });
     document.addEventListener('click', function (e) {
       if (!ctxMenu || ctxMenu.classList.contains('hidden')) return;
       if (ctxMenu.contains(e.target)) return;
@@ -904,6 +1020,140 @@
     }, true);
     window.addEventListener('resize', function () { closeCtxMenu(false); });
     window.addEventListener('blur', function () { closeCtxMenu(false); });
+  }
+
+  async function copyQuickPayload(gi, bi) {
+    const cfg = currentConfig();
+    const g = groupsOf(cfg)[gi];
+    const b = g && Array.isArray(g.buttons) ? g.buttons[bi] : null;
+    if (!b) return false;
+    const payload = b.payload == null ? '' : String(b.payload);
+    if (!payload) return false;
+    const ok = await copyTextSafe(payload);
+    toast(t(ok ? 'quick.copiedPayload' : 'rx.copyFailed'), ok ? 'ok' : 'err');
+    return ok;
+  }
+
+  async function copyQuickButtonToml(gi, bi) {
+    const cfg = currentConfig();
+    const g = groupsOf(cfg)[gi];
+    const b = g && Array.isArray(g.buttons) ? g.buttons[bi] : null;
+    if (!b) return false;
+    const qt = comet().quicktoml;
+    if (!qt || typeof qt.stringifyQuickToml !== 'function') {
+      toast(t('send.failed'), 'err');
+      return false;
+    }
+    const normalized = cloneQuick({ groups: [{ name: g.name == null ? '' : String(g.name), buttons: [b] }] });
+    const text = qt.stringifyQuickToml(normalized);
+    const ok = await copyTextSafe(text);
+    toast(t(ok ? 'quick.copiedToml' : 'rx.copyFailed'), ok ? 'ok' : 'err');
+    return ok;
+  }
+
+  async function deleteQuickGroupAt(gi) {
+    const cfg = currentConfig();
+    const groups = groupsOf(cfg);
+    if (groups.length <= 1) {
+      toast(t('quick.groupDeleteLast'), 'warn');
+      return false;
+    }
+    const g = groups[gi];
+    if (!g) return false;
+    const ok = await confirmDialog(t('quick.groupDeleteConfirm', {
+      name: groupDisplayName(g),
+      count: Array.isArray(g.buttons) ? g.buttons.length : 0,
+    }), {
+      title: t('quick.delete'),
+      okText: t('quick.delete'),
+      cancelText: t('common.cancel'),
+      danger: true,
+    });
+    if (!ok) return false;
+    let applied = null;
+    try {
+      applied = updateConfig(function (next) {
+        if (!next.quick || !Array.isArray(next.quick.groups)) return;
+        if (next.quick.groups[gi]) next.quick.groups.splice(gi, 1);
+      });
+    } catch (err) {
+      reportError(err);
+      return false;
+    }
+    if (!applied) {
+      toast(t('send.failed'), 'err');
+      return false;
+    }
+    if (panelCurGroup === gi) panelCurGroup = Math.max(0, gi - 1);
+    else if (panelCurGroup > gi) panelCurGroup -= 1;
+    toast(t('quick.groupDeleted'), 'ok');
+    dlog('QUICK group deleted gi=' + gi);
+    renderPanel();
+    return true;
+  }
+
+  function moveQuickGroupAt(gi, delta) {
+    const cfg = currentConfig();
+    const groups = groupsOf(cfg);
+    const j = gi + delta;
+    if (!groups[gi] || j < 0 || j >= groups.length) return false;
+    let applied = null;
+    try {
+      applied = updateConfig(function (next) {
+        if (!next.quick || !Array.isArray(next.quick.groups)) return;
+        const list = next.quick.groups;
+        if (!list[gi] || !list[j]) return;
+        const tmp = list[gi];
+        list[gi] = list[j];
+        list[j] = tmp;
+      });
+    } catch (err) {
+      reportError(err);
+      return false;
+    }
+    if (!applied) {
+      toast(t('send.failed'), 'err');
+      return false;
+    }
+    panelCurGroup = j;
+    dlog('QUICK group moved gi=' + gi + ' -> ' + j);
+    renderPanel();
+    return true;
+  }
+
+  function renameQuickGroupFromPanel(gi) {
+    const cfg = currentConfig();
+    const groups = groupsOf(cfg);
+    if (!groups[gi]) return;
+    closePanelNewGroup();
+    openEditor({ gi: gi, bi: 0 });
+    if (editing && working.groups[gi]) {
+      curGroup = gi;
+      const g = working.groups[gi];
+      curBtn = g && Array.isArray(g.buttons) && g.buttons.length ? 0 : -1;
+      startGroupRename(gi);
+    }
+  }
+
+  function newQuickButtonFromPanel(gi) {
+    const cfg = currentConfig();
+    const groups = groupsOf(cfg);
+    if (!groups[gi]) {
+      openEditor(null);
+      return;
+    }
+    closePanelNewGroup();
+    openEditor({ gi: gi, bi: 0 });
+    if (editing && working.groups[gi]) {
+      curGroup = gi;
+      addButton();
+    }
+  }
+
+  function openImportTomlFromPanel() {
+    closePanelNewGroup();
+    openEditor(null);
+    if (editing) Promise.resolve(openIo('import')).catch(function (err) { reportError(err); });
   }
 
   async function deleteQuickButtonAt(gi, bi) {

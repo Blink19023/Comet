@@ -93,6 +93,7 @@ Comet 由 Rust 内核、Tauri 2 桌面外壳和原生前端三部分组成。本
 | 端口/会话 | `list_ports`、`open_port`、`close_port`、`send_bytes`、`control` |
 | 循环/文件 | `loop_start`、`loop_cancel`、`loop_cancel_all`、`cancel_all`、`send_file`、`send_file_cancel`、`send_file_pause`、`stat_file` |
 | 对话框/文件 | `choose_open_file`、`choose_open_path`、`read_text_file`、`write_text_file`、`choose_save_path`、`save_buffer` |
+| 剪贴板 | `read_clipboard_text`（Win32 CF_UNICODETEXT，终端右键粘贴使用） |
 | 自动保存 | `autosave_start`、`autosave_stop`、`autosave_status` |
 | 统计/诊断 | `get_stats`、`diagnostics` |
 | 窗口 | `get_window_state`、`apply_window_state`、`show_main_window`、`set_always_on_top`、`window_minimize`、`window_toggle_maximize`、`window_is_maximized`、`window_close`、`window_start_drag` |
@@ -160,6 +161,7 @@ tx://echo ──▶ LogView.pushTxEcho / Terminal.writeEcho
 - 日志行固定高度，DOM 行节点池复用；选中的行节点在滚动时保持节点/文本不变并只更新 `top`，避免虚拟列表复用导致选区漂移。
 - 终端使用本地 vendored xterm.js 5.3.0；键盘输入按 UTF-8 原始字节直发，不追加新行/校验；终端与日志共享原始字节流。
 - 日志行按需构建：`entries` 只保存原始条目、起始行号与行数，渲染/导出时才生成显示行；`DISPLAY_MAX_ROWS = 20000` 对显示行数限额，避免短行高速流按原始字节上限放大出大量行对象与字符串。原始 RX 环形缓冲仍按 `buffer_max_bytes` 保留。
+- 日志右键菜单与终端右键菜单由 `ui.openContextMenu` 统一渲染（`fixed` 定位、键盘导航、点击外部/Esc/blur/resize 关闭）；输入框、textarea 等编辑控件仍保留 WebView2 原生编辑菜单。快捷发送面板按钮卡片、分组标签与网格空白区域使用 `quickpanel.js` 内部右键菜单。
 - 终端写入通过串行队列逐批交给 xterm；终端页签隐藏时只保留最近 `HIDDEN_TAIL_MAX_BYTES = 512 KiB` 原始字节尾部并在切回时补写，避免大量历史堆积在 xterm 内部写队列。
 - 接收编码切换通过流式 `TextDecoder` 生效于后续接收数据；发送输入/终端输入仍按 UTF-8 编码。
 

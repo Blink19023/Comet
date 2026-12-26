@@ -509,7 +509,68 @@
     }
   }
 
-  // ---- 复制全部 / 清屏 -------------------------------------------------------
+  // ---- 复制 / 选区 / 清屏 -----------------------------------------------------
+
+  function selectionText() {
+    try {
+      return st.term && typeof st.term.getSelection === 'function' ? String(st.term.getSelection() || '') : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function selectAll() {
+    if (!st.term || typeof st.term.selectAll !== 'function') return false;
+    try {
+      st.term.selectAll();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function copySelection(text) {
+    const selected = text != null ? String(text) : selectionText();
+    if (!selected) return false;
+    let ok = false;
+    try {
+      ok = C.ui && typeof C.ui.copyText === 'function' ? await C.ui.copyText(selected) : false;
+    } catch (_) {
+      ok = false;
+    }
+    if (ok) {
+      C.ui.toast(t('term.copied', { chars: selected.length }), 'ok');
+      if (C.store && C.store.addEvent) C.store.addEvent(t('common.copy'), 'copy');
+    } else {
+      C.ui && C.ui.toast(t('rx.copyFailed'), 'err');
+    }
+    focusTerm();
+    return ok;
+  }
+
+  async function pasteText(text) {
+    let value = text;
+    if (value == null) {
+      const ui = C.ui;
+      value = ui && typeof ui.readClipboardText === 'function' ? await ui.readClipboardText() : null;
+    }
+    if (value == null) {
+      devLog('TERM paste failed');
+      C.ui && C.ui.toast(t('term.pasteFailed'), 'err');
+      return false;
+    }
+    const s = String(value);
+    if (!s) return false;
+    devLog('TERM paste len=' + s.length);
+    try {
+      if (st.term && typeof st.term.paste === 'function') {
+        st.term.paste(s);
+        return true;
+      }
+    } catch (_) { /* fallback below */ }
+    sendInput(s);
+    return true;
+  }
 
   function bufferText() {
     try {
@@ -612,6 +673,27 @@
     };
   }
 
+  function onTerminalContextMenu(e) {
+    if (!st.term) return;
+    const ui = C.ui;
+    if (!ui || typeof ui.openContextMenu !== 'function') return;
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    const selected = selectionText();
+    ui.openContextMenu({
+      id: 'menu-term-ctx',
+      ariaLabel: t('term.actions'),
+      x: e ? e.clientX : 0,
+      y: e ? e.clientY : 0,
+      items: [
+        { labelKey: 'common.copy', disabled: !selected, action: function () { return copySelection(selected); } },
+        { labelKey: 'common.selectAll', action: function () { selectAll(); } },
+        { labelKey: 'common.paste', action: function () { return pasteText(); } },
+        { labelKey: 'common.clear', action: function () { clear(); } },
+      ],
+    });
+  }
+
   /** 初始化（main.js boot 时调用一次；必须在订阅 rx://batch 之前调用以持续消费数据）。 */
   function init() {
     if (st.inited) return true;
@@ -632,6 +714,9 @@
       st.ro.observe(st.host);
     }
     window.addEventListener('resize', () => scheduleFit(40));
+    if (st.view && typeof st.view.addEventListener === 'function') {
+      st.view.addEventListener('contextmenu', onTerminalContextMenu, true);
+    }
     return true;
   }
 
@@ -648,6 +733,10 @@
     setActive,
     fit,
     copyAll,
+    copySelection,
+    pasteText,
+    selectionText,
+    selectAll,
     clear,
     state,
     bufferText,

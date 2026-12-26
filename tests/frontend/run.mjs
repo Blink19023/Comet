@@ -1724,6 +1724,53 @@ function allBytes(entries) {
   })());
 }
 
+// ============================ 16.5 右键菜单契约 ==============================
+
+{
+  const mainjs = readFileSync(join(jsDir, 'main.js'), 'utf8');
+  const termjs = readFileSync(join(jsDir, 'terminal.js'), 'utf8');
+  const quickjs = readFileSync(join(jsDir, 'quickpanel.js'), 'utf8');
+  const uijs = readFileSync(join(jsDir, 'ui.js'), 'utf8');
+  const logjs = readFileSync(join(jsDir, 'logview.js'), 'utf8');
+  const ipcjs = readFileSync(join(jsDir, 'ipc.js'), 'utf8');
+  const css = readFileSync(join(uiDir, 'css', 'components.css'), 'utf8');
+  const cmds = readFileSync(join(uiDir, '..', 'src', 'commands.rs'), 'utf8');
+  const mainrs = readFileSync(join(uiDir, '..', 'src', 'main.rs'), 'utf8');
+  const coreCargo = readFileSync(join(uiDir, '..', '..', 'comet-core', 'Cargo.toml'), 'utf8');
+  const corePlatform = readFileSync(join(uiDir, '..', '..', 'comet-core', 'src', 'platform', 'mod.rs'), 'utf8');
+  const clipboardRs = readFileSync(join(uiDir, '..', '..', 'comet-core', 'src', 'platform', 'clipboard.rs'), 'utf8');
+  const i18njs = readFileSync(join(jsDir, 'i18n.js'), 'utf8');
+
+  ok('ctx ui: 通用右键菜单 fixed/键盘/外部关闭 + 编辑控件保留原生', /function openContextMenu/.test(uijs) &&
+    /function closeContextMenu/.test(uijs) && /comet:ctx-open/.test(uijs) &&
+    /function readClipboardText/.test(uijs) && /\.menu\.ctx-menu\s*\{[\s\S]*?position:\s*fixed/.test(css) &&
+    /addEventListener\('mousedown', function \(ev\) \{ ev\.preventDefault\(\); \}\)/.test(uijs) &&
+    !/document\.addEventListener\('contextmenu'[^\n]*preventDefault/.test(uijs));
+  ok('ctx log: 日志右键菜单 复制(无选区禁用)/复制全部/清空', /el\.logScroll\.addEventListener\('contextmenu'/.test(mainjs) &&
+    /id: 'menu-log-ctx'/.test(mainjs) && /labelKey: 'common\.copy', disabled: !selected/.test(mainjs) &&
+    /labelKey: 'rx\.copyAll', disabled: !\(info\.rows > 0\)/.test(mainjs) && /copyView\('all'\)/.test(mainjs) &&
+    /labelKey: 'common\.clear'/.test(mainjs) && /function copyLogSelection/.test(mainjs) &&
+    /rx\.copiedSelection/.test(mainjs) && !/selectAll\(\)\s*\{/.test(logjs));
+  ok('ctx term: 终端右键菜单 复制/全选/粘贴/清屏 + Win32 剪贴板读取', /onTerminalContextMenu/.test(termjs) &&
+    /st\.view\.addEventListener\('contextmenu', onTerminalContextMenu, true\)/.test(termjs) &&
+    /id: 'menu-term-ctx'/.test(termjs) &&
+    ['common.copy', 'common.selectAll', 'common.paste', 'common.clear'].every((k) => termjs.includes("labelKey: '" + k + "'")) &&
+    /function pasteText/.test(termjs) && /function copySelection/.test(termjs) && /function selectAll/.test(termjs) &&
+    /readClipboardText:/.test(ipcjs) && /pub fn read_clipboard_text/.test(cmds) && /commands::read_clipboard_text/.test(mainrs) &&
+    /pub mod clipboard/.test(corePlatform) && /CF_UNICODETEXT/.test(clipboardRs) && /Win32_System_DataExchange/.test(coreCargo));
+  ok('ctx quick: 按钮/分组/空白区右键菜单项完整', ['send', 'edit', 'delete', 'up', 'down', 'copyPayload', 'copyToml',
+    'renameGroup', 'deleteGroup', 'newGroup', 'upGroup', 'downGroup', 'newButton', 'openEditor', 'importToml']
+    .every((a) => quickjs.includes('data-qctx="' + a + '"')) &&
+    /pEls\.tabs\.addEventListener\('contextmenu'/.test(quickjs) && /openGroupCtxMenu/.test(quickjs) &&
+    /openGridCtxMenu/.test(quickjs) && /function deleteQuickGroupAt/.test(quickjs) &&
+    /function moveQuickGroupAt/.test(quickjs) && /function copyQuickButtonToml/.test(quickjs));
+  ok('ctx i18n: 右键菜单 zh/en 文案同步', ['common.selectAll', 'common.paste', 'term.actions', 'term.pasteFailed',
+    'rx.logActions', 'rx.copiedSelection', 'quick.sendNow', 'quick.copyPayload', 'quick.copyButtonToml',
+    'quick.copiedPayload', 'quick.copiedToml', 'quick.groupActions', 'quick.panelActions', 'quick.openEditor',
+    'quick.moveGroupUp', 'quick.moveGroupDown']
+    .every((k) => (i18njs.match(new RegExp("'" + k.replace('.', '\\.') + "'", 'g')) || []).length >= 2));
+}
+
 // ============================ 汇总 ============================
 
 console.log(`frontend unit tests: ${passed} passed, ${failed} failed`);
