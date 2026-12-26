@@ -60,7 +60,7 @@ split = "line"              # line | window
 window_ms = 20
 auto_wrap = true
 auto_scroll = true
-buffer_max_bytes = 10485760
+buffer_max_bytes = 262144
 echo = true                 # 本地发送回显到日志/终端
 show_tx = true              # 日志是否显示 TX 发送回显行
 auto_save = false           # 自动保存接收原始字节
@@ -162,7 +162,7 @@ shortcut = ""
 | `window_ms` | u64 | `20` | 固定时间窗分包毫秒数（1–65535） |
 | `auto_wrap` | bool | `true` | 日志自动换行 |
 | `auto_scroll` | bool | `true` | 接收时自动跟随到底部 |
-| `buffer_max_bytes` | usize | `10485760` | 原始 RX 环形缓冲上限（默认 10 MiB，最小 4096） |
+| `buffer_max_bytes` | usize | `262144` | 原始 RX 环形缓冲上限（默认 256 KiB；设置档位 256 KiB / 1 MiB / 4 MiB / 16 MiB，最大 16 MiB，内部最小 4096） |
 | `echo` | bool | `true` | 本地发送回显开关（终端/日志） |
 | `show_tx` | bool | `true` | 日志是否显示 TX 回显行 |
 | `auto_save` | bool | `false` | 自动保存原始 RX 字节 |

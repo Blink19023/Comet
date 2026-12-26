@@ -149,7 +149,7 @@ impl Default for ReceiveConfig {
             window_ms: 20,
             auto_wrap: true,
             auto_scroll: true,
-            buffer_max_bytes: 10 * 1024 * 1024,
+            buffer_max_bytes: 256 * 1024,
             echo: true,
             show_tx: true,
             auto_save: false,
@@ -323,5 +323,6 @@ theme = "system"
         assert!(back.serial.auto_open);
         assert!(back.receive.auto_save);
         assert_eq!(back.receive.auto_save_path, r"C:\data\rx.bin");
+        assert_eq!(back.receive.buffer_max_bytes, 256 * 1024);
     }
 }

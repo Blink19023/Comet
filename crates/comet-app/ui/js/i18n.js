@@ -79,7 +79,7 @@
     'common.copy': '复制',
     'common.confirm': '确定',
     // 应用 / 标题栏 / 工具栏
-    'app.title': 'Comet 1.0.0',
+    'app.title': 'Comet 1.1.0',
     'win.minimize': '最小化',
     'win.maximize': '最大化',
     'win.restore': '还原',
@@ -572,7 +572,7 @@
     'common.clear': 'Clear',
     'common.copy': 'Copy',
     'common.confirm': 'Confirm',
-    'app.title': 'Comet 1.0.0',
+    'app.title': 'Comet 1.1.0',
     'win.minimize': 'Minimize',
     'win.maximize': 'Maximize',
     'win.restore': 'Restore',

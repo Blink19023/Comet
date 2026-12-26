@@ -131,4 +131,4 @@ Start-Process .\target\debug\comet-app.exe
 4. 构建便携版：`cargo build -p comet-app --release`，产物 `target\release\comet-app.exe`。
 5. 若需要安装包，联网执行 `cargo tauri build`（NSIS），并验证安装/卸载与 WebView2 bootstrapper。
 6. 记录发布包 SHA256 与已知限制；发布前确认未签名 exe 的 SmartScreen 提示说明已写清。
-7. 提交并推送代码与 tag（如 `v1.0.0`），在 GitHub Releases 上传便携包/安装包并附 SHA256 与已知限制。
+7. 提交并推送代码与 tag（如 `v1.1.0`），在 GitHub Releases 上传便携包/安装包并附 SHA256 与已知限制。

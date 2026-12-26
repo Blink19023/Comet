@@ -28,6 +28,11 @@
   const ROW_PAD = 4; // .log-row 左右 padding 2+2
   const SAFETY = 8;
   const EMPTY_HINT_TS = 0;
+  const DEFAULT_BUFFER_BYTES = 256 * 1024;
+  const MAX_BUFFER_BYTES = 16 * 1024 * 1024;
+  // 显示行内存上限：原始字节上限（10/50/100MB）按行数放大后，每行对象+字符串开销可达数百字节；
+  // 显示层按行数单独限量，旧行从日志视图驱逐，避免小行高速流把 WebView 渲染进程推到 GB 级。
+  const DISPLAY_MAX_ROWS = 20000;
 
   function clamp(n, lo, hi) {
     return n < lo ? lo : n > hi ? hi : n;
@@ -70,11 +75,17 @@
         autoWrap: true,
         autoScroll: true,
         showTx: true,
-        bufferMaxBytes: 10 * 1024 * 1024,
+        bufferMaxBytes: DEFAULT_BUFFER_BYTES,
       };
 
       this.entries = [];
-      this.rows = [];
+      // 行不逐个常驻：entries 里只记录每条的起始绝对行号和行数，渲染/导出时按需生成行；
+      // _rowBase 为当前首条目的绝对行号（前端驱逐时递增）。
+      this._totalRows = 0;
+      this._rowBase = 0;
+      this._nextRowAbs = 0;
+      this._rowCacheEntry = null;
+      this._rowCacheRows = null;
       this.totalRxBytes = 0;
       // 原始 RX 字节环形缓冲（与显示条目解耦）：BIN 导出/缓冲上限按此口径，逐字节保真
       this.rawChunks = [];
@@ -234,7 +245,10 @@
       next.encoding = F.normalizeEncoding(next.encoding);
       next.timestampFormat = F.TS_FORMATS.includes(next.timestampFormat) ? next.timestampFormat : 'hms.ms';
       if (next.split !== 'window' && next.split !== 'line') next.split = 'line';
-      next.bufferMaxBytes = Math.max(4096, Number(next.bufferMaxBytes) || 10 * 1024 * 1024);
+      next.bufferMaxBytes = Math.min(
+        MAX_BUFFER_BYTES,
+        Math.max(4096, Number(next.bufferMaxBytes) || DEFAULT_BUFFER_BYTES)
+      );
       next.timestamp = !!next.timestamp;
       next.hexMode = !!next.hexMode;
       next.autoWrap = !!next.autoWrap;
@@ -372,7 +386,7 @@
      */
     appendEntries(rawEntries) {
       if (!rawEntries || !rawEntries.length) return 0;
-      const rowsBefore = this.rows.length;
+      const rowsBefore = this._totalRows;
       let added = 0;
       for (const raw of rawEntries) {
         if (raw.tail && raw.tailKey != null) {
@@ -385,7 +399,7 @@
       this._evictIfNeeded();
       if (!this.follow) {
         // 暂停时“N 条新数据”按新增显示行计（尾快照原地增长只计新增行）
-        const deltaRows = this.rows.length - rowsBefore;
+        const deltaRows = this._totalRows - rowsBefore;
         if (deltaRows > 0) this.newCount += deltaRows;
       }
       this.dirty = true;
@@ -410,12 +424,20 @@
     }
 
     _appendEntryRows(entry) {
-      const rows = this._buildRows(entry);
-      entry.rowCount = rows.length;
+      let rowCount;
+      if (this.settings.autoWrap) {
+        rowCount = this._countRows(entry);
+      } else {
+        const rows = this._buildRows(entry);
+        rowCount = rows.length;
+        this._bumpWidth(rows);
+      }
+      entry.rowCount = rowCount;
+      entry._startRow = this._nextRowAbs;
+      this._nextRowAbs += entry.rowCount;
+      this._totalRows += entry.rowCount;
       this.entries.push(entry);
-      for (const r of rows) this.rows.push(r);
       if (entry.kind === 'rx' && entry.raw) this.totalRxBytes += entry.raw.length;
-      if (!this.settings.autoWrap) this._bumpWidth(rows);
     }
 
     _applyPlainRaw(raw) {
@@ -445,16 +467,27 @@
     _replaceTailEntry(entry, raw) {
       const oldRows = entry.rowCount;
       const oldBytes = entry.raw ? entry.raw.length : 0;
-      if (oldRows > 0) this.rows.length -= oldRows;
       entry.raw = raw.raw || null;
       entry.wall_us = Number(raw.wall_us) || 0;
       entry.mono_us = Number(raw.mono_us) || 0;
       entry.bytes = entry.raw ? entry.raw.length : 0;
-      const rows = this._buildRows(entry);
-      entry.rowCount = rows.length;
-      for (const r of rows) this.rows.push(r);
+      if (this.settings.autoWrap) {
+        entry.rowCount = this._countRows(entry);
+      } else {
+        const rows = this._buildRows(entry);
+        entry.rowCount = rows.length;
+        this._bumpWidth(rows);
+      }
+      const delta = entry.rowCount - oldRows;
+      if (delta !== 0) {
+        this._nextRowAbs += delta;
+        this._totalRows += delta;
+      }
+      if (this._rowCacheEntry === entry) {
+        this._rowCacheEntry = null;
+        this._rowCacheRows = null;
+      }
       if (entry.kind === 'rx' && entry.raw) this.totalRxBytes += entry.raw.length - oldBytes;
-      if (!this.settings.autoWrap) this._bumpWidth(rows);
       if (raw.final) {
         entry.tailKey = 0;
         this._tailEntry = null;
@@ -463,10 +496,125 @@
       this.dirty = true;
     }
 
+    /** 按需取显示行：可见区通常只涉及少量条目，不再为全部历史行常驻对象/文本。 */
+    _rowAt(rowIndex) {
+      if (rowIndex < 0 || rowIndex >= this._totalRows) return null;
+      const abs = rowIndex + this._rowBase;
+      const entries = this.entries;
+      let lo = 0;
+      let hi = entries.length - 1;
+      let found = null;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const e = entries[mid];
+        const start = e._startRow || 0;
+        if (abs < start) hi = mid - 1;
+        else if (abs >= start + e.rowCount) lo = mid + 1;
+        else { found = e; break; }
+      }
+      if (!found) return null;
+      let rows = this._rowCacheRows;
+      if (this._rowCacheEntry !== found || !rows) {
+        rows = this._buildRows(found);
+        this._rowCacheEntry = found;
+        this._rowCacheRows = rows;
+      }
+      const off = abs - (found._startRow || 0);
+      return rows[off] || null;
+    }
+
     // ---- 行构建 -----------------------------------------------------------
 
     _isByteEntry(entry) {
       return (entry.kind === 'rx' || entry.kind === 'tx') && !!entry.raw;
+    }
+
+    /**
+     * 仅计算显示行数，不创建行对象/折行文本数组。
+     * 行数语义必须与 _buildRows 保持一致：HEX 按字节行；文本按 \n 切分、行尾 CR 剥离、
+     * autoWrap 时按可视列宽（CJK=2）折行，空行仍占 1 行。
+     */
+    _countRows(entry) {
+      const s = this.settings;
+      if (entry.kind === 'tx' && s.showTx === false) return 0;
+      const isByte = this._isByteEntry(entry);
+      const hex = s.hexMode && isByte;
+      if (hex) {
+        const n = entry.raw ? entry.raw.length : 0;
+        return Math.max(1, Math.ceil(n / this.hexPerRow));
+      }
+      if (isByte) {
+        const raw = entry.raw || new Uint8Array(0);
+        let lf = 0;
+        let tabs = 0;
+        for (let i = 0; i < raw.length; i += 1) {
+          const b = raw[i];
+          if (b === 10) lf += 1;
+          else if (b === 9) tabs += 1;
+        }
+        const countLogicalLines = () => {
+          if (lf === 0) return 1;
+          let lines = lf + 1;
+          if (raw.length > 0 && raw[raw.length - 1] === 10) lines -= 1;
+          return Math.max(1, lines);
+        };
+        if (!s.autoWrap) return countLogicalLines();
+        // 字节长度（含 tab 展开增量）不超过列宽时，显示列宽必然不超过列宽（多字节字符宽度 ≤ 字节数），
+        // 无需解码/折行即可确定每逻辑行 1 行，避免高速短行流产生大量临时字符串。
+        if (raw.length + tabs * 3 <= this.cols) return countLogicalLines();
+        let text = F.decodeBytes(raw, s.encoding);
+        if (text.indexOf('\t') >= 0) text = text.replace(/\t/g, '    ');
+        return this._countWrappedRows(text);
+      }
+      let text = entry.text != null ? entry.text : '';
+      if (text.indexOf('\t') >= 0) text = text.replace(/\t/g, '    ');
+      if (!s.autoWrap) {
+        if (text.indexOf('\n') < 0) return 1;
+        let lines = 1;
+        for (let i = 0; i < text.length; i += 1) {
+          if (text.charCodeAt(i) === 10) lines += 1;
+        }
+        if (text.endsWith('\n')) lines -= 1;
+        return Math.max(1, lines);
+      }
+      return this._countWrappedRows(text);
+    }
+
+    /** 统计已解码文本在 autoWrap 下占用的显示行数（与 F.wrapText + split 语义一致）。 */
+    _countWrappedRows(text) {
+      const limit = Math.max(1, this.cols | 0);
+      const len = text.length;
+      let total = 0;
+      let lineRows = 1;
+      let w = 0;
+      let has = false;
+      for (let i = 0; i < len;) {
+        const cp = text.codePointAt(i);
+        const step = cp > 0xffff ? 2 : 1;
+        if (cp === 10) {
+          total += lineRows;
+          lineRows = 1;
+          w = 0;
+          has = false;
+          i += step;
+          continue;
+        }
+        if (cp === 13 && (i + step >= len || text.charCodeAt(i + step) === 10)) {
+          i += step;
+          continue;
+        }
+        const cw = F.isWideChar && F.isWideChar(cp) ? 2 : 1;
+        if (w + cw > limit && has) {
+          lineRows += 1;
+          w = 0;
+          has = false;
+        }
+        w += cw;
+        has = true;
+        i += step;
+      }
+      if (!text.endsWith('\n')) total += lineRows;
+      return Math.max(1, total);
     }
 
     _buildRows(entry) {
@@ -562,17 +710,27 @@
     }
 
     rebuildRows() {
-      this.rows = [];
+      this._totalRows = 0;
+      this._rowBase = 0;
+      this._nextRowAbs = 0;
       this.maxRowWidth = 0;
+      this._rowCacheEntry = null;
+      this._rowCacheRows = null;
       for (const e of this.entries) {
-        const rows = this._buildRows(e);
-        e.rowCount = rows.length;
-        for (const r of rows) this.rows.push(r);
+        if (this.settings.autoWrap) {
+          e.rowCount = this._countRows(e);
+        } else {
+          const rows = this._buildRows(e);
+          e.rowCount = rows.length;
+          this._bumpWidth(rows);
+        }
+        e._startRow = this._nextRowAbs;
+        this._nextRowAbs += e.rowCount;
+        this._totalRows += e.rowCount;
       }
       this.renderedFirst = -1;
       this.renderedLast = -1;
       this._rowVersion += 1;
-      if (!this.settings.autoWrap) this._trackMaxWidthAll();
     }
 
     _trackMaxWidthAll() {
@@ -580,12 +738,10 @@
         this.maxRowWidth = 0;
         return;
       }
-      let max = 0;
-      for (const r of this.rows) {
-        const w = this._rowWidth(r);
-        if (w > max) max = w;
+      this.maxRowWidth = 0;
+      for (const e of this.entries) {
+        this._bumpWidth(this._buildRows(e));
       }
-      this.maxRowWidth = max;
     }
 
     /** 不换行模式：增量更新最大行宽（新行/尾快照增长时调用） */
@@ -613,12 +769,14 @@
 
     _evictIfNeeded() {
       const max = this.settings.bufferMaxBytes;
-      if (!(max > 0) || this.totalRxBytes <= max) return 0;
+      const overBytes = max > 0 && this.totalRxBytes > max;
+      const overRows = this._totalRows > DISPLAY_MAX_ROWS;
+      if (!overBytes && !overRows) return 0;
       let i = 0;
       let removeRows = 0;
       let removedTail = false;
       const tail = this._tailEntry;
-      while (i < this.entries.length && this.totalRxBytes > max) {
+      while (i < this.entries.length - 1 && ((max > 0 && this.totalRxBytes > max) || this._totalRows - removeRows > DISPLAY_MAX_ROWS)) {
         const e = this.entries[i];
         if (e.kind === 'rx' && e.raw) this.totalRxBytes -= e.raw.length;
         removeRows += e.rowCount;
@@ -627,7 +785,10 @@
       }
       if (i === 0) return 0;
       this.entries.splice(0, i);
-      this.rows.splice(0, removeRows);
+      this._rowBase += removeRows;
+      this._totalRows -= removeRows;
+      this._rowCacheEntry = null;
+      this._rowCacheRows = null;
       for (let k = 0; k < this.pool.length; k += 1) {
         const n = this.pool[k];
         if (n._rowIndex >= removeRows) n._rowIndex -= removeRows;
@@ -639,9 +800,9 @@
       if (removedTail) this._tailEntry = null;
       this.renderedFirst = -1;
       this.renderedLast = -1;
-      if (!this.follow && this.rows.length > 0) {
+      if (!this.follow && this._totalRows > 0) {
         // 保持视口内容稳定：索引整体前移
-      this._pendingTopAdjust = (this._pendingTopAdjust || 0) + removeRows * this.rowH;
+        this._pendingTopAdjust = (this._pendingTopAdjust || 0) + removeRows * this.rowH;
       } else if (this.follow) {
         this._pendingTopAdjust = 0;
       }
@@ -796,7 +957,7 @@
       this._inRender = true;
       try {
         const el = this.el;
-        const total = this.rows.length;
+        const total = this._totalRows;
         const contentW = this._contentWidth();
         this.spacer.style.height = total * this.rowH + 'px';
         this.spacer.style.width = this.settings.autoWrap
@@ -888,7 +1049,7 @@
               node = this._createRowNode();
               this.pool.push(node);
             }
-            this._fillRow(node, this.rows[idx], idx);
+            this._fillRow(node, this._rowAt(idx), idx);
           }
           node.style.top = ((idx - first) * this.rowH) + 'px';
           node.style.display = '';
@@ -1018,7 +1179,11 @@
         }
       } catch (_) { /* ignore */ }
       this.entries = [];
-      this.rows = [];
+      this._totalRows = 0;
+      this._rowBase = 0;
+      this._nextRowAbs = 0;
+      this._rowCacheEntry = null;
+      this._rowCacheRows = null;
       this._pinnedKey = '';
       this._tailEntry = null;
       this.totalRxBytes = 0;
@@ -1043,7 +1208,7 @@
       const includeTs = o.includeTs != null ? !!o.includeTs : true;
       const s = this.settings;
       const parts = [];
-      for (const row of this.rows) {
+      const appendRow = (row) => {
         let line = '';
         // 与显示顺序一致：徽标（最左）→ 时间戳 → 正文
         if (row.badge) {
@@ -1054,6 +1219,9 @@
         }
         line += this.rowText(row);
         parts.push(line);
+      };
+      for (const entry of this.entries) {
+        for (const row of this._buildRows(entry)) appendRow(row);
       }
       return parts.join('\n') + (parts.length ? '\n' : '');
     }
@@ -1062,9 +1230,10 @@
       const s = this.settings;
       const parts = [];
       const a = Math.max(0, this.renderedFirst);
-      const b = Math.min(this.rows.length - 1, this.renderedLast);
+      const b = Math.min(this._totalRows - 1, this.renderedLast);
       for (let i = a; i <= b; i += 1) {
-        const row = this.rows[i];
+        const row = this._rowAt(i);
+        if (!row) continue;
         let line = '';
         // 与显示顺序一致：徽标（最左）→ 时间戳 → 正文
         if (row.badge) {
@@ -1099,7 +1268,7 @@
         maxBytes: this.settings.bufferMaxBytes,
         evictedBytes: this.evictedBytes,
         entries: this.entries.length,
-        rows: this.rows.length,
+        rows: this._totalRows,
         domRows: this.pool.length,
         follow: this.follow,
         paused: this.userPaused,

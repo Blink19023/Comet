@@ -8,7 +8,7 @@
 - **架构**：Rust 内核（`comet-core`）+ Tauri 2 桌面壳（`comet-app`）+ 原生 HTML/CSS/JS 前端（无构建链、无 npm 依赖、资源编译期内嵌）+ 联调工具（`comet-tools`）。
 - **平台**：当前仅 Windows x64（Windows 串口 API / `windows-sys` / WebView2）；不要假设 Linux/macOS 可运行。
 - **配置**：TOML 严格匹配当前 `AppConfig` schema；**不保留旧配置兼容/迁移逻辑**，不要主动添加 `serde(default)`、版本迁移或兼容分支，除非用户明确要求。
-- **版本**：当前版本号 `1.0.0`（`Cargo.toml` workspace、`crates/comet-app/tauri.conf.json` 等）。
+- **版本**：当前版本号 `1.1.0`（`Cargo.toml` workspace、`crates/comet-app/tauri.conf.json` 等）。
 - **当前文档入口**：
   - 用户/开源首页：`README.md`
   - 使用：`docs/USAGE.md`
@@ -55,6 +55,7 @@
    - 原生选区覆盖的行节点在滚动时必须保持 DOM 节点与文本不变（`_selectionPins()` / `_pinnedKey`），保证选区固定在原选中行，不随节点复用漂移。
    - 保持 DOM 顺序与行号一致（徽标 → 时间戳 → 正文），以维持原生复制顺序。
    - 空闲时不要保留常驻 rAF；渲染按需调度。
+   - 显示行必须按需构建（`entries` 保存 `_startRow`/`rowCount`，通过 `_rowAt` 取行）；不要恢复常驻全量 `rows` 数组或每行文本；`DISPLAY_MAX_ROWS` 显示行限额与终端 `HIDDEN_TAIL_MAX_BYTES` 隐藏尾部保护不能移除，否则高速短行流会再次把 WebView 内存推到 GB 级。
 
 7. **发送与循环生命周期（`ui/js/sendpanel.js` + `ui/js/main.js`）**
    - 循环发送状态以 `activeLoopId` / 循环 `loop://tick` 事件为准；按钮 `is-running` 状态与 `store.state.loops` 同步。
@@ -214,7 +215,7 @@ Event Pump ── tx://echo / port://state / stats://tick / error://event / loop
 
 ## 8. 验证清单（提交前）
 
-- [ ] 前端 `node tests/frontend/run.mjs` 通过（当前基线 358 项，新增测试后数量可增加）。
+- [ ] 前端 `node tests/frontend/run.mjs` 通过（当前基线 375 项，新增测试后数量可增加）。
 - [ ] Rust `cargo test --workspace` / `cargo check --all-targets` 通过（当前 app 15 / core 17 左右）。
 - [ ] 修改 UI 后重新构建 debug/release（`cargo build -p comet-app [--release]`）。
 - [ ] 新增/修改文案已同步 zh/en。

@@ -21,7 +21,7 @@
   const EVENTS_LIMIT = 20; // 最近事件展示/导出条数
   const EVENT_TOAST_MAX = 40; // toast 中事件文案截断长度（字符）
   const WATCH_MS = 250; // 可见性看门狗：Lead 切换 .hidden 后及时启停 rAF
-  const VERSION_FALLBACK = '1.0.0';
+  const VERSION_FALLBACK = '1.1.0';
   const EMPTY_TIME = '--:--:--';
   const DASH = '—';
 

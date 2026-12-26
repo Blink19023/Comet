@@ -9,7 +9,8 @@
   'use strict';
 
   const PANES = ['general', 'serial', 'receive', 'send', 'font', 'about'];
-  const BUFFERS = [10 * 1024 * 1024, 50 * 1024 * 1024, 100 * 1024 * 1024];
+  const DEFAULT_BUFFER = 256 * 1024;
+  const BUFFERS = [16 * 1024 * 1024, 4 * 1024 * 1024, 1024 * 1024, 256 * 1024];
   const FONTS = ['mono', 'yahei', 'simsun', 'consolas'];
 
   let inited = false;
@@ -69,12 +70,12 @@
   function aboutVersion() {
     const s = store() && store().state ? store().state : {};
     const d = s.diagnostics || {};
-    return d.version || s.version || '1.0.0';
+    return d.version || s.version || '1.1.0';
   }
 
   function nearestBuffer(v) {
     const n = Number(v);
-    if (!isFinite(n) || n <= 0) return BUFFERS[0];
+    if (!isFinite(n) || n <= 0) return DEFAULT_BUFFER;
     let best = BUFFERS[0];
     for (let i = 1; i < BUFFERS.length; i += 1) {
       if (Math.abs(BUFFERS[i] - n) < Math.abs(best - n)) best = BUFFERS[i];
@@ -242,9 +243,10 @@
     '      <label class="form-label" for="set-buffer-max"><span data-i18n="set.bufferMax">接收缓冲上限</span></label>',
     '      <span class="form-ctl">',
     '        <select id="set-buffer-max" class="select set-sel set-w120">',
-    '          <option value="10485760">10 MiB</option>',
-    '          <option value="52428800">50 MiB</option>',
-    '          <option value="104857600">100 MiB</option>',
+    '          <option value="16777216">16 MiB</option>',
+    '          <option value="4194304">4 MiB</option>',
+    '          <option value="1048576">1 MiB</option>',
+    '          <option value="262144">256 KiB</option>',
     '        </select>',
     '      </span>',
     '    </div>',
@@ -550,7 +552,7 @@
   /**
    * 读取并校验全部可保存字段。非法控件加 .invalid 并收集；不修改 working / config。
    * 规则（契约 §4.3）：baud 1..4294967295；retry interval ≥100；retry max ≥1（u32）；
-   *   window 1..65535；font size 10..24（步进 1）；buffer 10/50/100 MiB 白名单。
+   *   window 1..65535；font size 10..24（步进 1）；buffer 256 KiB / 1 / 4 / 16 MiB 白名单。
    * 仅 `ui-font` 展示占位保持 disabled 不校验；G7 auto-open/autosave 已接入校验/写回。
    */
   function collectForm() {

@@ -190,8 +190,16 @@
   }
 
   function formatBufferMB(used, max) {
-    const usedMB = ((Number(used) || 0) / 1048576).toFixed(1);
-    const maxMB = (Number(max) || 0) / 1048576;
+    const usedBytes = Number(used) || 0;
+    const maxBytes = Number(max) || 0;
+    if (maxBytes > 0 && maxBytes < 1048576) {
+      const usedKB = (usedBytes / 1024).toFixed(1);
+      const maxKB = maxBytes / 1024;
+      const maxText = Math.abs(maxKB - Math.round(maxKB)) < 0.05 ? String(Math.round(maxKB)) : maxKB.toFixed(1);
+      return usedKB + ' / ' + maxText + ' KB';
+    }
+    const usedMB = (usedBytes / 1048576).toFixed(1);
+    const maxMB = maxBytes / 1048576;
     const maxText = Math.abs(maxMB - Math.round(maxMB)) < 0.05 ? String(Math.round(maxMB)) : maxMB.toFixed(1);
     return usedMB + ' / ' + maxText + ' MB';
   }

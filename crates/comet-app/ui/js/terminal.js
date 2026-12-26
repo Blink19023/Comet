@@ -5,6 +5,8 @@
  *    流式解码为文本后写入 xterm（term.write(string)）；TX 回显保持 UTF-8 解码（与当前
  *    UTF-8 的键盘/发送链路一致）；RX 与 TX 回显各自维护独立流式解码器；切换编码仅影响
  *    之后的 RX 新数据，已显示内容不重解码；
+ *  - 写入经串行队列逐批交给 xterm（callback 驱动）；终端页签隐藏时仅保留最近
+ *    512KB 原始字节尾部，切回时再解码补写，避免大量突发数据堆积在 xterm 内部写队列/渲染进程内存；
  *  - 键盘透传：xterm onData（普通字符/中文/回车 CR/退格/方向键 ESC 序列等）按 UTF-8 原始字节
  *    经既有 send_bytes 链路直接发送串口（不追加新行/校验；打开回显时 TX 回显写入终端）；
  *  - 初始化参数：convertEol=false、scrollback=2000、fontSize 默认 13、等宽字体回退链；
@@ -25,6 +27,9 @@
   const MAX_FONT_SIZE = 24;
   const SCROLLBACK = 2000;
   const FONT_FAMILY = '"Cascadia Mono", Consolas, "Microsoft YaHei", monospace';
+  // 终端页签隐藏时仅保留最近一段原始字节（远大于 scrollback 2000 行可见范围），
+  // 避免把数十 MB 历史全部解码并交给 xterm 解析后再丢弃；切换回终端时再补写尾部。
+  const HIDDEN_TAIL_MAX_BYTES = 512 * 1024;
 
   // xterm theme key -> tokens.css 变量名（颜色全部来自 tokens.css，不在 JS 中写死色值）
   const THEME_VARS = [
@@ -66,6 +71,11 @@
     encoding: 'utf-8',
     rxDecoder: null,
     echoDecoder: null,
+    writeQueue: [],
+    writeBusy: false,
+    writeToken: 0,
+    hiddenChunks: [],
+    hiddenBytes: 0,
     lastClosedToastAt: 0,
     fitCount: 0,
     fitTimer: 0,
@@ -374,13 +384,93 @@
     return st[prop];
   }
 
+  function payloadBytes(payload) {
+    if (!payload) return 0;
+    if (typeof payload.length === 'number' && typeof payload !== 'string' && !Array.isArray(payload)) {
+      return payload.length;
+    }
+    let n = 0;
+    for (let i = 0; i < payload.length; i += 1) {
+      const c = payload[i];
+      if (c && c.length) n += c.length;
+    }
+    return n;
+  }
+
+  function decodeQueued(payload, which) {
+    const dec = getStreamDecoder(which);
+    if (!Array.isArray(payload)) return dec.push(payload);
+    let text = '';
+    for (let i = 0; i < payload.length; i += 1) {
+      const c = payload[i];
+      if (c && c.length) text += dec.push(c);
+    }
+    return text;
+  }
+
+  /** 串行写入 xterm：避免大量突发数据一次性堆进 xterm 内部写队列导致渲染进程内存膨胀。 */
+  function pumpWrites() {
+    if (!st.term || st.writeBusy) return;
+    while (st.writeQueue.length > 0) {
+      const item = st.writeQueue.shift();
+      const text = item.text != null ? item.text : decodeQueued(item.payload, item.which);
+      if (!text) continue;
+      st.writeBusy = true;
+      const token = st.writeToken;
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        st.writeBusy = false;
+        if (token === st.writeToken) pumpWrites();
+        else pumpWrites();
+      };
+      try {
+        st.term.write(text, done);
+      } catch (_) {
+        done();
+      }
+      return;
+    }
+  }
+
+  function pushHiddenChunk(bytes, which) {
+    if (!bytes || !bytes.length) return;
+    st.hiddenChunks.push({ bytes: bytes, which: which });
+    st.hiddenBytes += bytes.length;
+    while (st.hiddenBytes > HIDDEN_TAIL_MAX_BYTES && st.hiddenChunks.length > 1) {
+      const drop = st.hiddenChunks.shift();
+      st.hiddenBytes -= drop.bytes.length;
+    }
+    if (st.hiddenBytes > HIDDEN_TAIL_MAX_BYTES && st.hiddenChunks.length === 1) {
+      const only = st.hiddenChunks[0];
+      const cut = only.bytes.length - HIDDEN_TAIL_MAX_BYTES;
+      st.hiddenChunks[0] = { bytes: only.bytes.subarray(cut), which: only.which };
+      st.hiddenBytes = HIDDEN_TAIL_MAX_BYTES;
+    }
+  }
+
+  function pushHiddenBytes(payload, which) {
+    if (Array.isArray(payload)) {
+      for (let i = 0; i < payload.length; i += 1) pushHiddenChunk(payload[i], which);
+    } else {
+      pushHiddenChunk(payload, which);
+    }
+  }
+
   /** 按当前编码流式解码后写入 xterm；无论当前显示哪个页签都持续消费。 */
   function writeDecoded(bytes, which) {
-    if (!st.term || !bytes || !bytes.length) return false;
-    const text = getStreamDecoder(which).push(bytes);
-    if (text) st.term.write(text);
+    if (!st.term) return false;
+    const n = payloadBytes(bytes);
+    if (!n) return false;
     st.writes += 1;
-    st.bytes += bytes.length;
+    st.bytes += n;
+    if (!st.active) {
+      pushHiddenBytes(bytes, which);
+      return true;
+    }
+    st.writeQueue.push({ payload: bytes, which: which });
+    pumpWrites();
     return true;
   }
 
@@ -399,6 +489,15 @@
     st.active = !!on;
     if (st.view) st.view.classList.toggle('hidden', !st.active);
     if (st.active) {
+      if (st.hiddenChunks.length > 0) {
+        for (let i = 0; i < st.hiddenChunks.length; i += 1) {
+          const item = st.hiddenChunks[i];
+          st.writeQueue.push({ payload: item.bytes, which: item.which });
+        }
+        st.hiddenChunks = [];
+        st.hiddenBytes = 0;
+        pumpWrites();
+      }
       fit();
       scheduleFit(0);
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => fit());
@@ -457,6 +556,10 @@
 
   function clear() {
     if (!st.term) return false;
+    st.writeQueue = [];
+    st.hiddenChunks = [];
+    st.hiddenBytes = 0;
+    st.writeToken += 1;
     try {
       st.term.reset();
     } catch (_) {
@@ -495,6 +598,8 @@
       convertEol: false,
       writes: st.writes,
       bytes: st.bytes,
+      writeQueue: st.writeQueue.length,
+      hiddenBytes: st.hiddenBytes,
       keysSent: st.keysSent,
       localEcho: st.localEcho,
       encoding: st.encoding,

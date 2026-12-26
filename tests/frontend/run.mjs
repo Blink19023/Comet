@@ -20,7 +20,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const jsDir = join(here, '..', '..', 'crates', 'comet-app', 'ui', 'js');
 
 globalThis.window = globalThis;
-for (const file of ['format.js', 'packet.js', 'sendutil.js', 'quicktoml.js', 'i18n.js', 'reconnect.js', 'terminal.js']) {
+for (const file of ['format.js', 'packet.js', 'logview.js', 'sendutil.js', 'quicktoml.js', 'i18n.js', 'reconnect.js', 'terminal.js']) {
   const code = readFileSync(join(jsDir, file), 'utf8');
   vm.runInThisContext(code, { filename: file });
 }
@@ -434,6 +434,8 @@ function allBytes(entries) {
   eq('bytes: MB', F.formatBytes(2.5 * 1048576), '2.50 MB');
   eq('bytesInt: 千分位', F.formatBytesInt(1284392), '1,284,392 B');
   eq('bufferMB: 2.4/10', F.formatBufferMB(2.4 * 1048576, 10 * 1048576), '2.4 / 10 MB');
+  eq('bufferMB: 128KB/256KB', F.formatBufferMB(128 * 1024, 256 * 1024), '128.0 / 256 KB');
+  eq('bufferMB: 0/16MB', F.formatBufferMB(0, 16 * 1048576), '0.0 / 16 MB');
 }
 
 // ============================ 8. G3：发送纯工具（sendutil.js） ============
@@ -1288,7 +1290,7 @@ function allBytes(entries) {
       return /position:\s*absolute/.test(rowBlock) &&
         /_selectionPins\(\)\s*\{[\s\S]*?sel\.isCollapsed/.test(lvjs) &&
         /const pinnedByRow = new Map\(\);/.test(renderBlock) &&
-        /let node = pinnedByRow\.get\(idx\) \|\| null;[\s\S]*?if \(!node\)[\s\S]*?this\._fillRow\(node, this\.rows\[idx\], idx\);/.test(renderBlock) &&
+        /let node = pinnedByRow\.get\(idx\) \|\| null;[\s\S]*?if \(!node\)[\s\S]*?this\._fillRow\(node, this\._rowAt\(idx\), idx\);/.test(renderBlock) &&
         /node\.style\.top = \(\(idx - first\) \* this\.rowH\) \+ 'px';/.test(renderBlock) &&
         /if \(pinnedSet\.has\(n\)\) continue;/.test(renderBlock);
     })());
@@ -1331,13 +1333,13 @@ function allBytes(entries) {
     /Cascadia Mono/.test(termjs) && /Consolas/.test(termjs) && /Microsoft YaHei/.test(termjs) && /fontSize:\s*st\.fontSize/.test(termjs));
   ok('g6 terminal: RX/TX 原始字节按当前接收编码流式解码后写入 xterm（主链路无逐批 TextDecoder）',
     /function createByteDecoder/.test(termCode) && /new TextDecoder\(/.test(termCode) && /stream:\s*true/.test(termCode) &&
-    /function writeDecoded\(bytes,\s*which\)/.test(termCode) && /term\.write\(text\)/.test(termCode) &&
+    /function writeDecoded\(bytes,\s*which\)/.test(termCode) && /term\.write\(text,\s*done\)/.test(termCode) &&
     /function writeEcho\(bytes\)[\s\S]*?writeDecoded\(bytes,\s*'echo'\)/.test(termCode) &&
     /encoding:\s*recvSettings\.encoding/.test(mainCode) &&
-    /const raw = F\.b64ToBytes\(item\.b64\)/.test(mainCode) && /C\.terminal\.write\(C\.terminal\.concatBytes\(rawChunks\)\)/.test(mainCode) &&
+    /const raw = F\.b64ToBytes\(item\.b64\)/.test(mainCode) && /C\.terminal\.write\(rawChunks\)/.test(mainCode) &&
     !/TextDecoder/.test((mainCode.match(/ipc\.on\('rx:\/\/batch'[\s\S]*?\n    \}\);/) || [''])[0]));
   ok('g6 terminal: 无论页签都消费 RX（订阅回调无条件转发终端，不依赖 activeTab）',
-    /ipc\.on\('rx:\/\/batch', \(payload\) => \{[\s\S]*?C\.terminal\.write\(C\.terminal\.concatBytes\(rawChunks\)\)/.test(mainCode) &&
+    /ipc\.on\('rx:\/\/batch', \(payload\) => \{[\s\S]*?C\.terminal\.write\(rawChunks\)/.test(mainCode) &&
     !/activeTab[^\n]*C\.terminal\.write|C\.terminal\.write[^\n]*activeTab/.test(mainCode));
   const setActiveBlock = (termCode.match(/function setActive\(on\)\s*\{[\s\S]*?\n  \}/) || [''])[0];
   ok('g6 terminal: 页签切换不重放/不清空（两个视图常驻 DOM，切换只改显示）',
@@ -1605,7 +1607,86 @@ function allBytes(entries) {
   })());
 }
 
-// ============================ 16.2 快捷按钮编辑：单空格有效 + 行尾四态按钮 ====
+// ============================ 16.2 日志显示行数快速计算与 _buildRows 一致性 ====
+
+{
+  const LV = globalThis.Comet.LogView;
+  const mkLv = (settings, cols, hexPerRow) => {
+    const lv = Object.create(LV.prototype);
+    lv.settings = Object.assign({
+      timestamp: true,
+      split: 'line',
+      windowMs: 20,
+      hexMode: false,
+      encoding: 'utf-8',
+      timestampFormat: 'hms.ms',
+      autoWrap: true,
+      autoScroll: true,
+      showTx: true,
+      bufferMaxBytes: 256 * 1024,
+    }, settings || {});
+    lv.cols = cols;
+    lv.hexPerRow = hexPerRow || 24;
+    return lv;
+  };
+  const byteEntry = (text, kind) => {
+    const raw = typeof text === 'string' ? new TextEncoder().encode(text) : Uint8Array.from(text);
+    return { kind: kind || 'rx', raw, text: null, wall_us: T0, mono_us: 0, marker: false };
+  };
+  const cases = [
+    ['短 ASCII 行 + CRLF', byteEntry('0123456789\r\n'), {}, 80],
+    ['恰好列宽', byteEntry('A'.repeat(20) + '\r\n'), {}, 20],
+    ['超过列宽折行', byteEntry('A'.repeat(45) + '\r\n'), {}, 20],
+    ['CJK 宽字符折行', byteEntry('中'.repeat(12) + '\r\n'), {}, 20],
+    ['Tab 展开折行', byteEntry('A\tB\r\n'), {}, 10],
+    ['空行', byteEntry('\r\n'), {}, 80],
+    ['无换行残行', byteEntry('PARTIAL'), {}, 80],
+    ['窗口多行', byteEntry('AB\r\nCD\r\nEF\r\n'), { split: 'window' }, 80],
+    ['行内 CR 保留宽度', byteEntry('AB\rCD\r\n'), {}, 80],
+    ['HEX 模式行数', byteEntry('0123456789'), { hexMode: true }, 80],
+    ['不自动换行', byteEntry('A'.repeat(100) + '\r\n'), { autoWrap: false }, 20],
+    ['关闭 TX 显示', byteEntry('TX\r\n', 'tx'), { showTx: false }, 80],
+  ];
+  for (const [name, entry, settings, cols] of cases) {
+    const lv = mkLv(settings, cols, 4);
+    const fast = lv._countRows(entry);
+    const built = lv._buildRows(entry).length;
+    eq('logview countRows: ' + name, fast, built);
+  }
+}
+
+// ============================ 16.3 高速接收内存保护静态契约 ================
+
+{
+  const lvjs = readFileSync(join(jsDir, 'logview.js'), 'utf8');
+  const termjs = readFileSync(join(jsDir, 'terminal.js'), 'utf8');
+  const mainjs = readFileSync(join(jsDir, 'main.js'), 'utf8');
+  const settingsjs = readFileSync(join(jsDir, 'settings.js'), 'utf8');
+  const html = readFileSync(join(uiDir, 'index.html'), 'utf8');
+  const schema = readFileSync(join(uiDir, '..', '..', 'comet-core', 'src', 'config', 'schema.rs'), 'utf8');
+  ok('buffer settings: 默认 256KiB / 1MiB / 4MiB / 16MiB 最大', /const DEFAULT_BUFFER = 256 \* 1024;/.test(settingsjs) &&
+    /const BUFFERS = \[16 \* 1024 \* 1024, 4 \* 1024 \* 1024, 1024 \* 1024, 256 \* 1024\];/.test(settingsjs) &&
+    /<option value="16777216">16 MiB<\/option>/.test(settingsjs) &&
+    /<option value="4194304">4 MiB<\/option>/.test(settingsjs) &&
+    /<option value="1048576">1 MiB<\/option>/.test(settingsjs) &&
+    /<option value="262144">256 KiB<\/option>/.test(settingsjs) &&
+    /DEFAULT_BUFFER_BYTES = 256 \* 1024/.test(lvjs) && /MAX_BUFFER_BYTES = 16 \* 1024 \* 1024/.test(lvjs) &&
+    /buffer_max_bytes: 256 \* 1024/.test(schema) && /0\.0 \/ 256 KB/.test(html));
+  ok('logview memory: 显示行按需生成 + 显示行数限额，不常驻全量 rows', (() => {
+    const evict = (lvjs.match(/_evictIfNeeded\(\)\s*\{[\s\S]*?\n    \}/) || [''])[0];
+    return /const DISPLAY_MAX_ROWS = \d+;/.test(lvjs) &&
+      /this\._totalRows/.test(lvjs) && /_rowAt\(rowIndex\)/.test(lvjs) &&
+      /_countRows\(entry\)/.test(lvjs) && /_countWrappedRows\(text\)/.test(lvjs) &&
+      /this\._totalRows - removeRows > DISPLAY_MAX_ROWS/.test(evict) &&
+      !/this\.rows\s*=\s*\[\]/.test(lvjs) &&
+      !/this\.rows\.push/.test(lvjs);
+  })());
+  ok('terminal memory: xterm 串行写入 + 隐藏尾部上限 + 事件流整批传入', /HIDDEN_TAIL_MAX_BYTES/.test(termjs) &&
+    /hiddenChunks/.test(termjs) && /writeQueue/.test(termjs) && /st\.writeBusy/.test(termjs) &&
+    /term\.write\(text,\s*done\)/.test(termjs) && /C\.terminal\.write\(rawChunks\)/.test(mainjs));
+}
+
+// ============================ 16.4 快捷按钮编辑：单空格有效 + 行尾四态按钮 ====
 
 {
   const quickjs = readFileSync(join(jsDir, 'quickpanel.js'), 'utf8');

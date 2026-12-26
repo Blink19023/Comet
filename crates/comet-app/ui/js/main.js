@@ -199,7 +199,7 @@
       timestampFormat: r.timestamp_format || 'hms.ms',
       autoWrap: r.auto_wrap !== false,
       autoScroll: r.auto_scroll !== false,
-      bufferMaxBytes: Number(r.buffer_max_bytes) || 10 * 1024 * 1024,
+      bufferMaxBytes: Number(r.buffer_max_bytes) || 256 * 1024,
       echo: r.echo !== false,
       showTx: r.show_tx !== false,
     };
@@ -383,7 +383,7 @@
 
   function renderTitlebarTitle() {
     if (!el.titlebarTitle) return;
-    const ver = String(store.state.version || '1.0.0').replace(/^v/i, '') || '1.0.0';
+    const ver = String(store.state.version || '1.1.0').replace(/^v/i, '') || '1.1.0';
     el.titlebarTitle.textContent = 'Comet ' + ver;
   }
 
@@ -2183,7 +2183,7 @@
         if (lv) lv.pushChunk({ mono_us: item.mono_us, wall_us: item.wall_us, raw });
       }
       if (C.terminal && typeof C.terminal.write === 'function') {
-        C.terminal.write(C.terminal.concatBytes(rawChunks));
+        C.terminal.write(rawChunks);
       }
     });
     ipc.on('tx://echo', (payload) => {
@@ -2274,7 +2274,7 @@
     lv.render(true);
     const genMs = performance.now() - t0;
     const genInfo = {
-      gen_ms: genMs, rows: lv.rows.length, entries: lv.entries.length,
+      gen_ms: genMs, rows: lv.getBufferInfo().rows, entries: lv.entries.length,
       dom_rows: lv.pool.length, dom_total: document.querySelectorAll('*').length, used_bytes: lv.totalRxBytes,
     };
     dev.log('PERF gen ' + JSON.stringify(genInfo));
@@ -2314,7 +2314,7 @@
       gap_max: +percentile(gs, 1).toFixed(2),
       dom_rows: lv.pool.length,
       dom_total: document.querySelectorAll('*').length,
-      rows: lv.rows.length,
+      rows: lv.getBufferInfo().rows,
       p99_le_16: percentile(ps, 0.99) <= 16 ? 1 : 0,
     };
     dev.log('PERF scroll ' + JSON.stringify(summary));
